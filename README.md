@@ -16,7 +16,8 @@ Web sửa ảnh và dựng video cá nhân: lấy màu từ video mẫu, hiệu 
 - **Mẫu:** lấy ánh sáng và màu từ video hoặc ảnh, chọn từng khung hình, giữ màu da, dò hiệu ứng quen thuộc trong mẫu.
 - **Chỉnh, Cắt:** 10 thanh chỉnh, 7 tỉ lệ khung, xoay, lật, nghiêng, phóng to.
 - **Hiệu ứng:** 19 hiệu ứng cho ảnh, 23 cho video, chồng nhiều lớp, đổi thứ tự.
-- **Chữ:** 24 font có dấu tiếng Việt, 10 kiểu, viền, bóng, neon, nền, chữ cong.
+- **Chữ:** 71 font đủ dấu tiếng Việt chia nhóm, tải thêm font của bạn, 32 kiểu (chuyển màu, viền đôi, khối 3D, neon, rỗng ruột, nền từng dòng), tô màu nhấn từng từ, lưu kiểu riêng.
+- **Tiêu đề động (Video):** 29 mẫu cho vlog, điện ảnh, TikTok, YouTube, thể thao; 25 kiểu hiện ra, kể cả từng từ và từng chữ cái.
 - **Preset:** 8 bộ phối sẵn, lưu công thức riêng, sao lưu ra file.
 
 ## Dựng video

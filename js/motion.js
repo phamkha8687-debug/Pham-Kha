@@ -29,20 +29,34 @@ Studio.findTransition = id => Studio.transitions.find(t => t.id === id);
   T({ id: 'burn', name: 'Cháy phim', d: .7, draw(x, A, B, p, W, H) { at(x, A, W, H); at(x, B, W, H, { a: (p - .3) / .4 }); x.save(); x.globalCompositeOperation = 'lighter'; const k = Math.sin(p * Math.PI), g = x.createRadialGradient(W * (1.2 - 1.4 * p), H * .4, 0, W * (1.2 - 1.4 * p), H * .4, Math.max(W, H) * .8); g.addColorStop(0, `rgba(255,190,90,${k})`); g.addColorStop(.5, `rgba(255,80,20,${k * .7})`); g.addColorStop(1, 'rgba(120,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H); x.restore(); } });
 
   const back = p => 1 + 2.2 * (p - 1) ** 3 + 1.2 * (p - 1) ** 2, out = p => 1 - (1 - p) ** 3;
+  /* Chuyển động chữ. p từ 0 (chưa hiện) đến 1 (đứng yên). unit: từng chữ, từng từ, từng dòng lần lượt; dx, dy tính theo cỡ chữ */
+  const cl = v => Math.max(0, Math.min(1, v)), seq = (by, f, k = .4) => p => ({ dp: p, unit: { by, f: (i, n) => f(cl((p - i / Math.max(1, n) * (1 - k)) / k), i) } }), rnd = n => { const v = Math.sin(n * 127.1) * 43758.5453; return v - Math.floor(v); };
   const A = {
     none: () => ({}), fade: p => ({ a: p }), pop: p => ({ a: p * 3, s: Math.max(.01, back(p)) }), zoom: p => ({ a: p, s: 1.6 - .6 * out(p) }),
-    up: p => ({ a: p, dy: .07 * (1 - out(p)) }), down: p => ({ a: p, dy: -.07 * (1 - out(p)) }), left: p => ({ a: p, dx: -.25 * (1 - out(p)) }), spin: p => ({ a: p * 2, s: .3 + .7 * out(p), r: -90 * (1 - out(p)) }), type: p => ({ show: p }) };
+    up: p => ({ a: p, dy: .07 * (1 - out(p)) }), down: p => ({ a: p, dy: -.07 * (1 - out(p)) }), left: p => ({ a: p, dx: -.25 * (1 - out(p)) }), spin: p => ({ a: p * 2, s: .3 + .7 * out(p), r: -90 * (1 - out(p)) }), type: p => ({ show: p }),
+    blur: p => ({ a: p, blur: .35 * (1 - out(p)) }), track: p => ({ a: p * 1.5, sx: .7 * (1 - out(p)), blur: .08 * (1 - cl(p * 2)) }), wipe: p => ({ wipe: out(p) }), glitch: p => ({ a: p < .15 ? 0 : 1, glitch: 1.6 * (1 - p) * (rnd(Math.floor(p * 9)) - .3), dx: .03 * (1 - p) * (rnd(Math.floor(p * 9) + 5) - .5) }),
+    slam: p => ({ a: p * 4, s: 1 + 2.2 * (1 - cl(p * 2.2)) ** 2, r: p > .45 ? Math.sin(p * 40) * 1.5 * (1 - p) : 0 }),
+    reveal: p => ({ bgp: out(cl(p * 2)), dp: out(cl(p * 2)), unit: { by: 'line', f: () => ({ a: p > .35 ? 1 : 0, dy: 1.2 * (1 - out(cl((p - .35) / .65))), clip: true }) } }),
+    mask: seq('line', q => ({ dy: 1.25 * (1 - out(q)), clip: true }), .7),
+    words: seq('word', q => ({ a: q * 3, s: Math.max(.01, back(q)) })), wordup: seq('word', q => ({ a: q, dy: .6 * (1 - out(q)) })), wordblur: seq('word', q => ({ a: q, blur: .3 * (1 - q), dy: .15 * (1 - out(q)) }), .55),
+    rise: seq('char', q => ({ a: q, dy: .8 * (1 - out(q)) })), fall: seq('char', q => ({ a: q * 2, dy: -1.1 * (1 - back(q)) })), bounce: seq('char', q => ({ a: q * 3, s: Math.max(.01, back(q)) })), spinc: seq('char', q => ({ a: q, r: -120 * (1 - out(q)), s: .3 + .7 * out(q) })), scatter: seq('char', (q, i) => ({ a: q, dx: (rnd(i) - .5) * 5 * (1 - out(q)), dy: (rnd(i + 9) - .5) * 5 * (1 - out(q)), r: (rnd(i + 4) - .5) * 240 * (1 - out(q)) }), .7), focus: seq('char', q => ({ a: q, blur: .3 * (1 - q) }), .5) };
+  const SLOW = { track: 1.6, blur: .7, wipe: .7, reveal: .8, mask: .7, slam: .5, glitch: .6 }, BY = { words: [.14, 0], wordup: [.12, 0], wordblur: [.16, 0], rise: [0, .045], fall: [0, .045], bounce: [0, .05], spinc: [0, .05], scatter: [0, .05], focus: [0, .06] };
+  const lasts = (id, t) => t.ad || (id === 'type' ? Math.min(1.8, .06 * t.text.length + .2) : BY[id] ? Math.min(2.2, .35 + BY[id][0] * t.text.split(/\s+/).length + BY[id][1] * t.text.length) : SLOW[id] || .45);
   Studio.Motion = {
-    ins: [['none', 'Không'], ['fade', 'Hiện dần'], ['pop', 'Bật ra'], ['up', 'Trồi lên'], ['down', 'Rơi xuống'], ['left', 'Lướt vào'], ['zoom', 'Thu vào'], ['spin', 'Xoay vào'], ['type', 'Gõ chữ']],
-    outs: [['none', 'Không'], ['fade', 'Mờ dần'], ['pop', 'Thu nhỏ'], ['up', 'Trôi đi'], ['zoom', 'Phóng to']],
-    loops: [['none', 'Đứng yên'], ['float', 'Bồng bềnh'], ['beat', 'Đập nhịp'], ['shake', 'Rung'], ['wave', 'Lắc lư']],
+    ins: [['none', 'Không'], ['fade', 'Hiện dần'], ['pop', 'Bật ra'], ['up', 'Trồi lên'], ['down', 'Rơi xuống'], ['left', 'Lướt vào'], ['zoom', 'Thu vào'], ['spin', 'Xoay vào'], ['type', 'Gõ chữ'], ['slam', 'Đập mạnh'], ['blur', 'Nhoè rồi rõ'], ['track', 'Giãn chữ điện ảnh'], ['wipe', 'Quét ra'], ['mask', 'Trượt sau mép'], ['reveal', 'Mở nền'], ['glitch', 'Nhiễu'], ['words', 'Từng từ bật'], ['wordup', 'Từng từ trồi'], ['wordblur', 'Từng từ rõ dần'], ['rise', 'Từng chữ trồi'], ['fall', 'Từng chữ rơi'], ['bounce', 'Từng chữ nảy'], ['spinc', 'Từng chữ xoay'], ['focus', 'Từng chữ rõ dần'], ['scatter', 'Bay về']],
+    outs: [['none', 'Không'], ['fade', 'Mờ dần'], ['pop', 'Thu nhỏ'], ['up', 'Trôi đi'], ['zoom', 'Phóng to'], ['blur', 'Nhoè đi'], ['track', 'Giãn ra'], ['wipe', 'Quét đi'], ['mask', 'Trượt xuống'], ['glitch', 'Nhiễu'], ['wordblur', 'Từng từ mờ'], ['rise', 'Từng chữ tụt'], ['scatter', 'Bay tan']],
+    loops: [['none', 'Đứng yên'], ['float', 'Bồng bềnh'], ['beat', 'Đập nhịp'], ['shake', 'Rung'], ['wave', 'Lắc lư'], ['slow', 'Phóng chậm'], ['ripple', 'Sóng từng chữ'], ['blink', 'Nhấp nháy'], ['flicker', 'Đèn chập chờn'], ['glitch', 'Nhiễu']],
     /* Trả về bản sao của chữ tại thời điểm local (giây từ lúc chữ hiện), len là thời lượng */
     text(t, local, len) {
-      const d = Math.min(t.ain === 'type' ? Math.min(1.8, .06 * t.text.length + .2) : .45, len / 2), o = { ...t }; let m = {};
-      if (local < d) m = A[t.ain]?.(Math.max(0, local / d)) || {}; else if (len - local < d) m = A[t.aout]?.(Math.max(0, (len - local) / d)) || {};
-      let dy = m.dy || 0, r = m.r || 0, s = m.s ?? 1; const k = local * Math.PI * 2;
+      const di = Math.min(lasts(t.ain, t), len / 2), de = Math.min(lasts(t.aout, t), len / 2), o = { ...t }; let m = {};
+      if (local < di) m = A[t.ain]?.(Math.max(0, local / di)) || {}; else if (len - local < de) m = A[t.aout]?.(Math.max(0, (len - local) / de)) || {};
+      let dy = m.dy || 0, r = m.r || 0, s = m.s ?? 1, a = m.a ?? 1; const k = local * Math.PI * 2;
       if (t.loop === 'float') dy += Math.sin(k * .5) * .008; else if (t.loop === 'beat') s *= 1 + .07 * Math.exp(-5 * (local * 2 % 1)); else if (t.loop === 'shake') r += Math.sin(k * 9) * 1.6; else if (t.loop === 'wave') r += Math.sin(k * .7) * 4;
-      o.x += m.dx || 0; o.y += dy; o.rot += r; o.size *= s; o.opacity *= Math.max(0, Math.min(1, m.a ?? 1)); if (m.show != null) o.show = m.show;
+      else if (t.loop === 'slow') s *= 1 + .025 * local; else if (t.loop === 'blink') a *= local * 1.4 % 1 < .62 ? 1 : .12; else if (t.loop === 'flicker') { const q = Math.floor(local * 14); a *= rnd(q) > .86 || local < .5 && rnd(q + 3) > .5 ? .35 : 1; } else if (t.loop === 'glitch' && local % 1.4 < .22) { const q = Math.floor(local * 18); m.glitch = 1.2 * (rnd(q) - .2); m.dx = (m.dx || 0) + (rnd(q + 7) - .5) * .02; }
+      if (t.loop === 'ripple' && !m.unit) m.unit = { by: 'char', f: i => ({ dy: Math.sin(k * .9 - i * .55) * .11 }) };
+      for (const q of ['unit', 'wipe', 'bgp', 'dp', 'sx', 'blur', 'glitch', 'show']) if (m[q] != null) o[q] = m[q];
+      if (t.deco && o.dp == null) o.dp = out(cl(local / Math.min(.6, len / 3)));
+      o.x += m.dx || 0; o.y += dy; o.rot += r; o.size *= s; o.k = s; o.opacity *= Math.max(0, Math.min(1, a));
       if (t.hi && t.times?.length) { let i = t.times.length - 1; while (i > 0 && t.times[i] > local) i--; const n = t.text.split(/\s+/).filter(Boolean).length; o.on = n === t.times.length ? i : Math.min(n - 1, i * n / t.times.length | 0); } // chữ đã sửa thì chia đều
       return o;
     },

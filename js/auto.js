@@ -52,7 +52,7 @@ Studio.Auto = (() => {
       p.out += add; c.in -= pre; if (mc.kind === 'photo') { c.out = Math.min(mc.dur, c.out + d / 2); } c.tr = { id: t.id, d: +(d).toFixed(3) };
     });
     clips.forEach(c => { delete c.talk; });
-    const total = Studio.Render.layout({ clips }).T, texts = [], base = { ...tpl.text, ain: tpl.ain, aout: tpl.aout };
+    const total = Studio.Render.layout({ clips }).T, texts = [], base = { wrap: 90, ...tpl.text, ain: tpl.ain, aout: tpl.aout };
     if (title) texts.push(textAt({ ...base, text: title, y: .42 }, Math.min(.25, total / 10), Math.min(2.8, total * .6)));
     if (end && total > 7) texts.push(textAt({ ...base, text: end, y: .45 }, total - 2.4, 2.3));
     return { clips, texts };

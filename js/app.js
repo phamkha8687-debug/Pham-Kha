@@ -131,9 +131,10 @@ const PANELS = {
   },
   chu(p) {
     const add = o => { S.texts.push(Text.make(o)); sel = S.texts.length - 1; commit(); panel(); draw(); };
+    if (S.texts[sel]) p.append(btn('‹ Mẫu chữ và biểu tượng', () => { sel = -1; panel(); draw(); }));
     p.append(btn('Thêm chữ', () => add(S.texts.length ? { y: clamp(.3 + S.texts.length * .12, .1, .9) } : {}), 'main'));
     S.texts.forEach((t, i) => p.append(el('div', { className: 'item' }, btn(t.text.split('\n')[0].slice(0, 28) || '(trống)', () => { sel = i; panel(); draw(); }, i === sel ? 'main' : ''), btn('Xoá', () => { S.texts.splice(i, 1); sel = -1; commit(); panel(); draw(); }))));
-    const t = S.texts[sel]; if (!t) { if (S.texts.length) p.append(hint('Bấm vào chữ trên ảnh để sửa, kéo để di chuyển.')); return; }
+    const t = S.texts[sel]; if (!t) { if (S.texts.length) p.append(hint('Bấm vào chữ trên ảnh để sửa, kéo để di chuyển.')); const v = $('#view'), g = 'g' + Date.now().toString(36); p.append(h2('Mẫu tiêu đề')); UI.titles(p, q => { for (const { at, ain, aout, loop, ad, ...o } of Studio.Titles.parts(q, v.width, v.height)) S.texts.push(Text.make({ ...o, ...(q.parts.length > 1 ? { g } : {}) })); sel = S.texts.length - q.parts.length; commit(); panel(); draw(); }, v.width / v.height); UI.emoji(p, add); return; }
     UI.textControls(p, t);
   },
   preset(p) {

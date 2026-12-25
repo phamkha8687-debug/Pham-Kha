@@ -14,6 +14,7 @@ Web sửa ảnh cá nhân, tiếng Việt, thuần HTML/CSS/JS, **không có bư
 - `js/match.js`: đo màu mẫu, tính bảng màu, tách khung hình video.
 - `js/detect.js`: dò hiệu ứng bằng phép đo, xuất phiếu mẫu.
 - `js/text.js`, `js/fonts.js`, `css/fonts.css`: chữ và font.
+- `js/titles.js`: mẫu tiêu đề nhiều dòng (`LIST`). Kiểu chữ nằm ở `styles` trong `js/text.js`, thuộc tính mới của kiểu phải có trong `plain`. Font: `js/fonts.js` (kèm nhóm), font người dùng tải lên ở `Studio.MyFonts` (IndexedDB `kha-fonts`). Kiểm tra: `node tests/video.cjs thư-mục chu`.
 - `js/looks.js`: bộ phối sẵn. `js/app.js`: giao diện, hoàn tác, preset, xuất ảnh.
 
 ## Thêm hiệu ứng

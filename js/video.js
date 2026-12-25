@@ -127,9 +127,9 @@ function handle(side, o, isText) {
 }
 tl.addEventListener('pointerdown', e => {
   if (e.target.closest('.hd,button')) return; pause(); const ck = e.target.closest('.ck'), tk = e.target.closest('.tk'), x0 = e.clientX, s0 = tl.scrollLeft, mouse = e.pointerType === 'mouse'; let moved = false, to = null;
-  const s = tk && tk.dataset.tx === txt ? txtSel() : null, st0 = s?.start, c = mouse && ck ? clipOf(ck.dataset.id) : null; if (s) { e.preventDefault(); tl.style.overflowX = 'hidden'; }
+  const s = tk && tk.dataset.tx === txt ? txtSel() : null, mates = s?.g ? P.texts.filter(x => x !== s && x.g === s.g).map(x => [x, x.start - s.start]) : [], st0 = s?.start, c = mouse && ck ? clipOf(ck.dataset.id) : null; if (s) { e.preventDefault(); tl.style.overflowX = 'hidden'; }
   const move = e => { const d = e.clientX - x0; if (Math.abs(d) > 5) moved = true; if (!moved) return;
-    if (s) { s.start = clamp(st0 + d / pps, 0, Math.max(0, L.T - .2)); tk.style.left = s.start * pps + 'px'; draw(); }
+    if (s) { s.start = clamp(st0 + d / pps, 0, Math.max(0, L.T - .2)); for (const [x, k] of mates) x.start = clamp(s.start + k, 0, Math.max(0, L.T - .2)); tk.style.left = s.start * pps + 'px'; draw(); }
     else if (c && c.id === cur) { ck.style.transform = `translateX(${d}px)`; ck.style.zIndex = 9; const mid = (e.clientX - track.getBoundingClientRect().left) / pps; to = L.items.filter(o => o.c !== c && (o.start + o.end) / 2 < mid).length; }
     else if (mouse) tl.scrollLeft = s0 - d; };
   const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', cancel); tl.style.overflowX = '';
@@ -229,16 +229,21 @@ async function build() {
 }
 /* ---------- Phụ đề ---------- */
 const SUBS = [
+  { id: 'nhan', name: 'Nhấn mạnh', words: 4, set: { font: 'Montserrat', size: 8.4, caps: true, stroke: 18, shadow: 30, hi: '#ffd83d', hiPop: true, y: .72, wrap: 86 } },
+  { id: 'tutu', name: 'Từng từ một', words: 3, set: { font: 'Anton', size: 15, caps: true, stroke: 14, hi: '#ffffff', hiMode: 'one', y: .62 } },
+  { id: 'hien', name: 'Hiện theo lời', set: { font: 'Be Vietnam Pro', size: 6.2, stroke: 14, hi: '#ffd83d', hiMode: 'reveal' } },
+  { id: 'tiktok', name: 'Nền trắng', set: { font: 'Be Vietnam Pro', size: 5.6, line: 128, color: '#111111', bg: 100, bgColor: '#ffffff', bgRound: 35, bgLine: true } },
+  { id: 'phim', name: 'Điện ảnh', set: { font: 'EB Garamond', size: 5.8, shadow: 40, color: '#fff6e0', y: .88 } },
   { id: 'glow', name: 'Từ sáng màu', set: { font: 'Be Vietnam Pro', size: 6.2, stroke: 16, hi: '#ffd83d' } },
   { id: 'box', name: 'Khung chạy', set: { font: 'Be Vietnam Pro', size: 6.2, stroke: 8, hi: '#e5392b', hiBox: true } },
   { id: 'one', name: 'Từng cụm to', words: 3, set: { font: 'Anton', size: 10, stroke: 14, hi: '#ffd83d', y: .7, ain: 'pop' } },
   { id: 'plain', name: 'Đơn giản', set: { font: 'Be Vietnam Pro', size: 5.6, stroke: 14 } },
   { id: 'label', name: 'Nền đen', set: { font: 'Be Vietnam Pro', size: 5.4, bg: 60, bgRound: 14 } }];
-let subStyle = 'glow', stopAsk = false; const subCount = () => P.texts.filter(x => x.sub).length;
-const styleOf = () => SUBS.find(x => x.id === subStyle), subLook = () => ({ ...Text.plain, y: .82, rot: 0, ain: 'none', aout: 'none', hi: null, hiBox: false, ...styleOf().set });
+let chuTab = 'mau', subStyle = 'glow', stopAsk = false; const subCount = () => P.texts.filter(x => x.sub).length;
+const styleOf = () => SUBS.find(x => x.id === subStyle), subLook = () => ({ ...Text.plain, y: .82, rot: 0, ain: 'none', aout: 'none', hi: null, hiBox: false, hiPop: false, hiMode: '', caps: false, line: 115, wrap: 0, slant: 0, spacing: 0, acc: [], ...styleOf().set });
 const addSub = (text, start, len, wt) => { const x = { ...Auto.textAt({ text: wrapLine(text), ...subLook() }, start, len), sub: true, keep: true, times: wt }; relayout(); anchor(x); const o = L.items.find(o => o.c.m === x.m && start >= o.start - .001 && start < o.end); x.wt = wt.map(q => q * (o?.c.speed || 1)); P.texts.push(x); };
 /* Nghe tiếng trong các clip rồi tự viết phụ đề */
-async function captions() {
+async function captions() { chuTab = 'sub';
   if (busy) return; pause(); relayout(); const by = new Map(); stopAsk = false;
   for (const o of L.items) { const m = media.get(o.c.m); if (!m?.loud || !o.c.vol || !P.voice) continue; const l = by.get(m) || []; by.set(m, l); l.push([o.c.in, o.c.out]); }
   const list = []; for (const [m, l] of by) { l.sort((a, b) => a[0] - b[0]); let c = null; for (const [a, b] of l) if (c && a <= c.b + .3) c.b = Math.max(c.b, b); else list.push(c = { m, a, b }); }
@@ -260,7 +265,7 @@ async function captions() {
   } catch (e) { busy = ''; console.error(e); panel(); toast('Không làm được phụ đề: ' + e.message); }
 }
 /* Rải lời thoại dán sẵn vào chỗ có tiếng nói, dòng dài thì hiện lâu hơn */
-function subtitles(raw) {
+function subtitles(raw) { chuTab = 'sub';
   const lines = raw.split('\n').map(s => s.trim()).filter(Boolean); if (!lines.length) return toast('Dán lời thoại vào ô, mỗi dòng một câu.');
   let spans = []; for (const o of L.items) { const m = media.get(o.c.m); if (m.kind !== 'video' || o.c.vol < 30) continue; for (const [a, b] of Media.speech(m)) { const s = Math.max(a, o.c.in), e = Math.min(b, o.c.out); if (e - s > .2) spans.push([o.start + (s - o.c.in) / o.c.speed, o.start + (e - o.c.in) / o.c.speed]); } }
   if (!spans.length) spans = [[.2, L.T - .3]]; const total = spans.reduce((s, [a, b]) => s + b - a, 0), chars = lines.reduce((s, l) => s + l.length + 6, 0);
@@ -303,16 +308,21 @@ const PANELS = {
       btn('Dùng cho mọi chỗ nối', () => { P.clips.forEach((q, k) => { if (k) q.tr = { ...c.tr }; }); commit(); draw(); toast('Đã áp cho mọi chỗ nối.'); })); }
   },
   chu(p) {
-    const add = o => { const x = Auto.textAt({ ain: 'pop', ...o }, Math.min(t, Math.max(0, L.T - .5)), Math.min(3, Math.max(.5, L.T - t))); x.keep = true; P.texts.push(x); txt = x.id; cur = null; commit(); seek(x.start + Math.min(.6, x.len / 2)); panel(); };
-    p.append(btn('Thêm chữ', () => add({}), 'main')); const x = txtSel();
+    const x = txtSel(), place = (list, len = 3) => { const t0 = Math.min(t, Math.max(0, L.T - .5)), g = list.length > 1 ? Auto.uid() : null, made = list.map(({ at = 0, ...o }) => { const q = Auto.textAt({ ain: 'pop', ...o }, Math.min(t0 + at, Math.max(0, L.T - .4)), 1); q.len = Math.max(.4, Math.min(len - at, L.T - q.start)); q.keep = true; if (g) q.g = g; P.texts.push(q); return q; }); txt = made[made.length > 1 ? made.findIndex(q => q.size === Math.max(...made.map(z => z.size))) : 0].id; cur = null; commit(); seek(Math.min(L.T - .05, t0 + Math.min(1.4, len / 2))); panel(); $('#panel').scrollTop = 0; };
     if (x) {
-      const an = (n, k, list) => [h2(n), choices(list, () => x[k], v => { x[k] = v; t = k === 'aout' ? Math.max(x.start, x.start + x.len - 1) : x.start; setTimeout(() => { follow(); play(); const end = Math.min(L.T, x.start + x.len) - (k === 'aout' ? 0 : Math.max(0, x.len - 2)); const w = () => { if (playing) t >= end - .03 ? pause() : requestAnimationFrame(w); }; requestAnimationFrame(w); }, 60); })];
-      UI.textControls(p, x, [...an('Lúc hiện ra', 'ain', Motion.ins), ...an('Trong lúc hiện', 'loop', Motion.loops), ...an('Lúc biến mất', 'aout', Motion.outs), slider('Bắt đầu', () => x.start, v => x.start = v, { min: 0, max: Math.max(1, L.T), step: .1, unit: 's' }), slider('Hiện trong', () => x.len, v => x.len = v, { min: .2, max: Math.max(5, L.T), step: .1, def: 3, unit: 's' }), btn('Xoá chữ này', remove)]); if (x.hi) p.append(UI.color('Màu từ đang nói', () => x.hi, v => x.hi = v));
-      const all = P.texts.filter(q => q.sub); if (x.sub && all.length > 1) p.append(btn('Dùng kiểu này cho mọi phụ đề', () => { const { text, id, start, len, m, s, sl, wt, times, ...st } = x; all.forEach(q => Object.assign(q, st)); commit(); draw(); toast('Đã áp cho mọi phụ đề.'); }));
+      const an = (n, k, list) => [h2(n), choices(list, () => x[k], v => { x[k] = v; t = k === 'aout' ? Math.max(x.start, x.start + x.len - 1.6) : x.start; setTimeout(() => { follow(); play(); const end = Math.min(L.T, x.start + x.len) - (k === 'aout' ? 0 : Math.max(0, x.len - 2.4)); const w = () => { if (playing) t >= end - .03 ? pause() : requestAnimationFrame(w); }; requestAnimationFrame(w); }, 60); })];
+      const mates = x.g ? P.texts.filter(q => q.g === x.g) : [], all = P.texts.filter(q => q.sub), open = q => { txt = q.id; if (t < q.start || t >= q.start + q.len) seek(q.start + Math.min(.6, q.len / 2)); timeline(); panel(); draw(); };
+      const top = [el('div', { className: 'row' }, btn('‹ Xong', () => { txt = null; timeline(); panel(); draw(); }), btn('Xoá', remove), ...(mates.length > 1 ? [btn('Xoá cả cụm', () => { P.texts = P.texts.filter(q => q.g !== x.g); txt = null; commit(); panel(); draw(); })] : []))];
+      if (mates.length > 1) { const r = el('div', { className: 'row chips' }); for (const q of mates) r.append(btn(q.text.split('\n')[0].slice(0, 18) || '(trống)', () => open(q), q === x ? 'on' : '')); top.push(hint('Cụm chữ này gồm:'), r); }
+      if (x.sub && all.length > 1) top.push(btn('Dùng kiểu này cho mọi phụ đề', () => { const { text, id, start, len, m, s, sl, wt, times, acc, g, ...st } = x; all.forEach(q => Object.assign(q, clone(st))); commit(); draw(); toast('Đã áp cho mọi phụ đề.'); }));
+      if (x.hi) top.push(UI.color('Màu từ đang nói', () => x.hi, v => x.hi = v));
+      UI.textControls(p, x, { top, motion: () => [slider('Bắt đầu', () => x.start, v => x.start = v, { min: 0, max: Math.max(1, L.T), step: .1, unit: 's' }), slider('Hiện trong', () => x.len, v => x.len = v, { min: .2, max: Math.max(5, L.T), step: .1, def: 3, unit: 's' }), slider('Tốc độ hiện', () => x.ad || 0, v => x.ad = v, { min: 0, max: 3, step: .1, unit: 's' }), hint('Tốc độ hiện để 0 thì web tự chọn.'), ...an('Lúc hiện ra', 'ain', Motion.ins), ...an('Trong lúc hiện', 'loop', Motion.loops), ...an('Lúc biến mất', 'aout', Motion.outs)] });
       return;
     }
+    const nav = el('div', { className: 'seg' }); for (const [id, n] of [['mau', 'Tiêu đề'], ['sub', 'Phụ đề'], ['ds', `Đã thêm (${P.texts.filter(q => !q.sub).length})`]]) nav.append(btn(n, () => { chuTab = id; panel(); $('#panel').scrollTop = 0; }, chuTab === id ? 'on' : '')); p.append(nav);
+    if (chuTab === 'mau') { const [W, H] = size(720); p.append(btn('Thêm chữ', () => place([{ wrap: 90 }]), 'main'), h2('Mẫu tiêu đề')); UI.titles(p, q => place(Studio.Titles.parts(q, W, H), q.len || 3), W / H); UI.emoji(p, o => place([{ ...o, loop: 'float' }])); return; }
     const subs = P.texts.filter(q => q.sub).sort((a, b) => a.start - b.start), rest = P.texts.filter(q => !q.sub).sort((a, b) => a.start - b.start), go = q => { txt = q.id; cur = null; seek(q.start + Math.min(.6, q.len / 2)); timeline(); panel(); };
-    for (const q of rest) p.append(el('div', { className: 'item' }, btn(`${fmt(q.start)}  ${q.text.split('\n')[0].slice(0, 30)}`, () => go(q))));
+    if (chuTab === 'ds') { if (!rest.length) p.append(hint('Chưa có chữ nào. Chọn một mẫu ở mục Tiêu đề.')); for (const q of rest) p.append(el('div', { className: 'item' }, btn(`${fmt(q.start)}  ${q.text.split('\n')[0].slice(0, 30)}`, () => go(q)))); return; }
     p.append(h2('Phụ đề tự động'), choices(SUBS.map(x => [x.id, x.name]), () => subStyle, v => { subStyle = v; for (const q of subs) Object.assign(q, subLook()); }),
       btn(subs.length ? 'Nghe lại từ đầu' : 'Tự nghe và viết phụ đề', captions, 'main'), hint(subs.length ? 'Nghe lại sẽ thay toàn bộ phụ đề đang có.' : 'Dành cho tiếng Việt. Lần đầu tải bộ nghe khoảng 80 MB, sau đó tiếng được xử lý ngay trên máy bạn.'));
     if (subs.length) {
@@ -352,7 +362,7 @@ function panel() {
   p.scrollTop = same ? y : 0; for (const b of $('#tabs').children) b.setAttribute('aria-selected', b.dataset.t === tab); stageText.selection();
 }
 for (const [id, name] of TABS) { const b = btn(name, () => { tab = id; panel(); }); b.dataset.t = id; b.setAttribute('role', 'tab'); $('#tabs').append(b); }
-const stageText = UI.textStage({ texts: () => P.texts.filter(x => t >= x.start && t < x.start + x.len), sel: txtSel, shown: () => tab === 'chu' && !playing && !!txtSel() && t >= txtSel().start && t < txtSel().start + txtSel().len, pick: x => { pause(); txt = x?.id || null; if (x) { tab = 'chu'; cur = null; } timeline(); panel(); } });
+const stageText = UI.textStage({ texts: () => P.texts.filter(x => t >= x.start && t < x.start + x.len), all: () => P.texts, sel: txtSel, shown: () => tab === 'chu' && !playing && !!txtSel() && t >= txtSel().start && t < txtSel().start + txtSel().len, pick: x => { pause(); txt = x?.id || null; if (x) { tab = 'chu'; cur = null; } timeline(); panel(); } });
 
 /* ---------- Xuất ---------- */
 $('#save').onclick = () => { pause(); const s = L.T; $('#info').textContent = `Video dài ${fmt(s)}. Giữ trang này mở trong lúc xuất.` + (s > 600 ? ' Video trên 10 phút cần nhiều bộ nhớ, nên xuất 720p.' : ''); $('#dlg').returnValue = ''; $('#dlg').showModal(); };
