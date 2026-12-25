@@ -1,19 +1,11 @@
 /* Nghe tiếng Việt thành chữ, chạy trên máy, không gửi tiếng đi đâu. Bộ nghe (~80 MB) chỉ nạp khi cần. */
 Studio.Asr = (() => {
-  const DIR = 'vendor/nghe-viet/', SR = 16000, parts = {}; let ready = null;
-  const script = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = () => { s.remove(); ok(); }; s.onerror = () => { s.remove(); no(new Error('Chưa tải được bộ nghe. Kiểm tra mạng rồi thử lại.')); }; document.head.append(s); });
-  /* File được nén gzip, đổi sang base64 và nạp bằng <script> để mở bằng file:// vẫn chạy. encoder chia đôi vì GitHub không nhận file quá 100 MB. */
-  async function bytes(k) {
-    const ks = k === 'encoder' ? ['encoder1', 'encoder2'] : [k]; await Promise.all(ks.map(x => script(DIR + x + '.js'))); const t = ks.map(x => parts[x]).join(''); ks.forEach(x => delete parts[x]); const out = new Uint8Array(t.length / 4 * 3); let n = 0;
-    for (let i = 0; i < t.length; i += 1 << 20) { const s = atob(t.slice(i, i + (1 << 20))); for (let j = 0; j < s.length; j++) out[n++] = s.charCodeAt(j); }
-    return new Uint8Array(await new Response(new Blob([out.subarray(0, n)]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
-  }
+  const { Ort } = Studio, DIR = 'vendor/nghe-viet/', SR = 16000; let ready = null;
   function load(say = () => {}) {
     return ready ||= (async () => {
-      let done = 0; const get = async k => { const b = await bytes(k); say(++done / 5); return b; }; say(0);
-      const [enc, dec, joi, wasm, mjs] = await Promise.all([...['encoder', 'decoder', 'joiner', 'wasm', 'mjs'].map(get), script(DIR + 'tokens.js'), script(DIR + 'ort.js')]);
-      ort.env.wasm.numThreads = 1; ort.env.wasm.wasmBinary = wasm; ort.env.wasm.wasmPaths = { mjs: URL.createObjectURL(new Blob([mjs], { type: 'text/javascript' })) };
-      const open = b => ort.InferenceSession.create(b, { executionProviders: ['wasm'], logSeverityLevel: 3 }); return { enc: await open(enc), dec: await open(dec), joi: await open(joi), tokens: parts.tokens };
+      let done = 0; const get = async (...k) => { const b = await Ort.bytes(DIR, ...k); say(++done / 4); return b; }; say(0);
+      const [enc, dec, joi] = await Promise.all([get('encoder1', 'encoder2'), get('decoder'), get('joiner'), Ort.start().then(() => say(++done / 4)), Ort.script(DIR + 'tokens.js')]);
+      return { enc: await Ort.open(enc), dec: await Ort.open(dec), joi: await Ort.open(joi), tokens: Ort.parts.tokens };
     })().catch(e => { ready = null; throw e; });
   }
 
@@ -74,5 +66,5 @@ Studio.Asr = (() => {
     }
     return res;
   }
-  return { part: (k, v) => parts[k] = v, load, decode, listen };
+  return { part: Ort.part, load, decode, listen };
 })();

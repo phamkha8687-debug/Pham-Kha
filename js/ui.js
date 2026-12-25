@@ -36,6 +36,30 @@ Studio.UI = (() => {
     const o = f.tone; p.append(h2('Nhuộm màu vùng tối, vùng sáng')); for (const [n, c, k] of [['Vùng tối', 'cs', 'ks'], ['Vùng giữa', 'cm', 'km'], ['Vùng sáng', 'ch', 'kh']]) p.append(color('Màu ' + n.toLowerCase(), () => o[c], v => o[c] = v), slider(n + ', độ đậm', () => o[k], v => o[k] = v, { min: 0 }));
   }
 
+  /* Đường cong màu. get() trả về {rgb, r, g, b}, mỗi kênh là danh sách điểm [x, y]; hist là canvas để vẽ biểu đồ sáng tối phía sau */
+  let chan = 'rgb';
+  function curves(p, get, hist) {
+    const N = 260, cv = el('canvas', { width: N * 2, height: N * 2, className: 'curve' }), x = cv.getContext('2d'), COL = { rgb: '#ebe8e5', r: '#ff6a5b', g: '#5fd07a', b: '#6aa5ff' }, line = () => get()[chan] ||= [[0, 0], [1, 1]]; let bars = null, hold = -1;
+    if (hist) { const s = document.createElement('canvas'); s.width = s.height = 96; const y = s.getContext('2d', { willReadFrequently: true }); y.drawImage(hist, 0, 0, 96, 96); const d = y.getImageData(0, 0, 96, 96).data; bars = { rgb: new Float32Array(64), r: new Float32Array(64), g: new Float32Array(64), b: new Float32Array(64) }; for (let i = 0; i < d.length; i += 4) { bars.r[d[i] >> 2]++; bars.g[d[i + 1] >> 2]++; bars.b[d[i + 2] >> 2]++; bars.rgb[(d[i] * .21 + d[i + 1] * .72 + d[i + 2] * .07) >> 2]++; } }
+    const paint = () => { const M = N * 2, L = line(); x.clearRect(0, 0, M, M); if (bars) { const q = bars[chan], top = [...q].sort((a, b) => b - a)[2] || 1; x.fillStyle = '#ffffff1c'; for (let i = 0; i < 64; i++) { const h = Math.min(1, q[i] / top) * M * .9; x.fillRect(i * M / 64, M - h, M / 64 + 1, h); } } x.strokeStyle = '#ffffff22'; x.lineWidth = 2; for (const k of [.25, .5, .75]) { x.beginPath(); x.moveTo(k * M, 0); x.lineTo(k * M, M); x.moveTo(0, k * M); x.lineTo(M, k * M); x.stroke(); }
+      const s = GL.spline(L); x.strokeStyle = COL[chan]; x.lineWidth = 5; x.beginPath(); for (let i = 0; i < 256; i++) x.lineTo(i / 255 * M, M - s[i] * M); x.stroke(); x.fillStyle = '#fff'; for (const [a, b] of L) { x.beginPath(); x.arc(a * M, M - b * M, 11, 0, 7); x.fill(); } };
+    const at = e => { const r = cv.getBoundingClientRect(); return [clamp((e.clientX - r.left) / r.width, 0, 1), clamp(1 - (e.clientY - r.top) / r.height, 0, 1)]; };
+    cv.onpointerdown = e => { const L = line(), [a, b] = at(e); hold = L.findIndex(q => Math.hypot(q[0] - a, q[1] - b) < .07); if (hold < 0 && L.length < 10) { L.push([a, b]); L.sort((u, v) => u[0] - v[0]); hold = L.findIndex(q => q[0] === a); } cv.setPointerCapture(e.pointerId); paint(); hooks.draw(); };
+    cv.onpointermove = e => { if (hold < 0) return; const L = line(), r = cv.getBoundingClientRect(), out = e.clientY < r.top - 40 || e.clientY > r.bottom + 40; if (out && L.length > 2 && hold > 0 && hold < L.length - 1) { L.splice(hold, 1); hold = -1; } else { let [a, b] = at(e); a = clamp(a, hold ? L[hold - 1][0] + .02 : 0, hold < L.length - 1 ? L[hold + 1][0] - .02 : 1); L[hold] = [+a.toFixed(3), +b.toFixed(3)]; } paint(); hooks.draw(); };
+    cv.onpointerup = cv.onpointercancel = () => { if (hold < -1) return; hold = -1; hooks.commit(); };
+    const tabs = el('div', { className: 'seg' }); for (const [id, n] of [['rgb', 'Sáng tối'], ['r', 'Đỏ'], ['g', 'Lục'], ['b', 'Lam']]) tabs.append(btn(n, () => { chan = id; [...tabs.children].forEach(b => b.classList.toggle('on', b.textContent === n)); paint(); }, id === chan ? 'on' : ''));
+    const PRE = [['Thẳng', [[0, 0], [1, 1]]], ['Chữ S', [[0, 0], [.25, .18], [.75, .83], [1, 1]]], ['Phim mờ', [[0, .1], [.3, .29], [.75, .8], [1, .94]]], ['Sáng', [[0, 0], [.45, .56], [1, 1]]], ['Tối', [[0, 0], [.55, .44], [1, 1]]]];
+    p.append(tabs, cv, el('div', { className: 'row chips' }, ...PRE.map(([n, v]) => btn(n, () => { get()[chan] = clone(v); paint(); hooks.commit(); hooks.draw(); }))), hint('Bấm vào đường để thêm điểm, kéo để uốn. Kéo điểm ra ngoài khung để bỏ.')); paint();
+  }
+
+  /* Đo ảnh rồi đề nghị thông số cân sáng và màu. Trả về các thanh chỉnh (-100..100) */
+  function autoAdjust(img) {
+    const s = document.createElement('canvas'); s.width = s.height = 128; const y = s.getContext('2d', { willReadFrequently: true }); y.drawImage(img, 0, 0, 128, 128); const d = y.getImageData(0, 0, 128, 128).data, l = [], m = [0, 0, 0]; let n = 0, sat = 0;
+    for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 128) continue; const [r, g, b] = [d[i] / 255, d[i + 1] / 255, d[i + 2] / 255], L = r * .21 + g * .72 + b * .07, hi = Math.max(r, g, b), lo = Math.min(r, g, b); l.push(L); if (L > .15 && L < .92 && hi - lo < .28) { m[0] += r; m[1] += g; m[2] += b; n++; } sat += hi ? (hi - lo) / hi : 0; } if (!l.length) return {};
+    l.sort((a, b) => a - b); const q = k => l[Math.min(l.length - 1, l.length * k | 0)], mid = q(.5), lo = q(.02), hi = q(.98), o = { exposure: clamp((.47 - mid) * 75, -28, 38), contrast: clamp((.86 - (hi - lo)) * 75, -8, 40), highlights: hi > .97 && q(.9) > .85 ? -30 : 0, shadows: q(.1) < .06 ? 22 : q(.1) < .12 ? 10 : 0, vibrance: clamp((.42 - sat / l.length) * 70, 0, 32), sharpen: 12 };
+    if (n > l.length * .08) { const g = m.map(v => v / n); o.temp = clamp((g[2] - g[0]) * 260, -40, 40); o.tint = clamp((g[1] - (g[0] + g[2]) / 2) * 260, -25, 25); } for (const k in o) o[k] = Math.round(o[k]); return o;
+  }
+
   /* Ảnh nhỏ xem thử. list = [[canvas, phần công thức thay đổi]] */
   let thumbRun = 0; const stopThumbs = () => thumbRun++;
   function thumbs(small, list, recipe) {
@@ -175,7 +199,7 @@ Studio.UI = (() => {
       else { const snap = v => Math.abs(v - .5) < .012 ? .5 : clamp(v, 0, 1); d.t.x = snap(d.tx + (e.clientX - d.x) / d.w); d.t.y = snap(d.ty + (e.clientY - d.y) / d.h); for (const [q, x, y] of d.mates) { q.x = x + d.t.x - d.tx; q.y = y + d.t.y - d.ty; } }
       hooks.draw();
     };
-    const end = () => { if (!drag) return; const g = drag.grip; drag = null; hooks.commit(); if (g) hooks.panel(); };
+    const end = e => { if (!drag) return; const g = drag.grip, own = drag.own; if (own?.end) { drag = null; return own.end(e); } drag = null; hooks.commit(); if (g) hooks.panel(); };
     w.onpointerup = end; w.onpointercancel = end;
     return { selection };
   }
@@ -224,5 +248,5 @@ Studio.UI = (() => {
   /* Phím Enter cho các nhãn chọn file */
   addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('label[tabindex]')) { e.preventDefault(); e.target.click(); } });
 
-  return { hooks, $, el, clone, clamp, ADJ, toast, btn, h2, hint, slider, color, filePick, choices, adjust, grade, thumbs, stopThumbs, defaults, lookFx, effects, transitions, textControls, titles, emoji, textStage, presets, download };
+  return { hooks, $, el, clone, clamp, ADJ, toast, btn, h2, hint, slider, color, filePick, choices, adjust, grade, curves, autoAdjust, thumbs, stopThumbs, defaults, lookFx, effects, transitions, textControls, titles, emoji, textStage, presets, download };
 })();

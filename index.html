@@ -28,23 +28,27 @@
       <span>Bấm vào đây hoặc kéo ảnh thả vào. Ảnh ở lại trên máy bạn.</span>
       <input type="file" accept="image/*" id="photo" hidden>
     </label>
-    <div id="wrap" hidden><canvas id="view"></canvas><div id="sel" hidden><i id="grip" title="Kéo để đổi cỡ và xoay"></i></div></div>
+    <div id="wrap" hidden><canvas id="view"></canvas><canvas id="over" hidden></canvas><div id="sel" hidden><i id="grip" title="Kéo để đổi cỡ và xoay"></i></div></div>
+    <i id="cur" hidden></i>
+    <div id="zoom" hidden><button id="zout" aria-label="Thu nhỏ">−</button><button id="zoomv" title="Về vừa khung">100%</button><button id="zin" aria-label="Phóng to">+</button></div>
   </section>
   <aside>
-    <nav id="tabs" role="tablist"></nav>
+    <nav id="tabs" class="many" role="tablist"></nav>
     <div id="panel" role="tabpanel"></div>
   </aside>
 </main>
 <dialog id="dlg">
   <form method="dialog">
     <h2>Lưu ảnh</h2>
-    <label>Loại file<select id="fmt"><option value="image/jpeg">JPG, nhẹ, dễ đăng mạng</option><option value="image/png">PNG, nét nhất, nặng hơn</option></select></label>
+    <label>Loại file<select id="fmt"><option value="image/jpeg">JPG, nhẹ, dễ đăng mạng</option><option value="image/png">PNG, nét nhất, giữ được nền trong suốt</option></select></label>
     <label>Kích thước<select id="dim"></select></label>
     <div class="acts"><button value="no">Đóng</button><button id="dosave" value="ok" class="main">Lưu về máy</button></div>
   </form>
 </dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="js/core.js"></script>
+<script src="js/ort.js"></script>
+<script src="js/ai.js"></script>
 <script src="js/fonts.js"></script>
 <script src="js/match.js"></script>
 <script src="js/detect.js"></script>
@@ -59,6 +63,10 @@
 <script src="js/titles.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/hoi.js"></script>
+<script src="js/heal.js"></script>
+<script src="js/face.js"></script>
+<script src="js/layers.js"></script>
+<script src="js/tools.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

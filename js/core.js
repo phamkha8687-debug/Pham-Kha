@@ -97,6 +97,16 @@ Studio.GL = (() => {
     float a=smoothstep(tol*.45,tol*.45+.01+sof*.3,d)*t.a; float g=max(kc.g,kc.b)==kc.g?c.g:c.b, m=max(kc.g,kc.b)==kc.g?max(c.r,c.b):max(c.r,c.g); float over=max(0.,g-m)*spill; if(max(kc.g,kc.b)==kc.g) c.g-=over; else c.b-=over; c+=over*.35;
     outColor=vec4(c*a,a); }`;
 
+  /* Đường cong: bảng 256 mức cho từng kênh */
+  const CURVE = HEAD + `
+  uniform sampler2D curve;
+  void main(){ vec3 c=clamp(src(vUv),0.,1.)*(255./256.)+.5/256.; outColor=vec4(texture(curve,vec2(c.r,.5)).r,texture(curve,vec2(c.g,.5)).g,texture(curve,vec2(c.b,.5)).b,1.); }`;
+  /* Nối các điểm [x, y] (0..1) thành đường cong không vượt quá hai đầu */
+  function spline(pts) {
+    const p = [...pts].sort((a, b) => a[0] - b[0]), n = p.length, out = new Float32Array(256); if (n < 2) return out.map((_, i) => i / 255); const d = [], m = []; for (let i = 0; i < n - 1; i++) d.push((p[i + 1][1] - p[i][1]) / Math.max(1e-4, p[i + 1][0] - p[i][0])); for (let i = 0; i < n; i++) m.push(!i ? d[0] : i === n - 1 ? d[n - 2] : d[i - 1] * d[i] <= 0 ? 0 : 2 / (1 / d[i - 1] + 1 / d[i]));
+    for (let i = 0, k = 0; i < 256; i++) { const x = i / 255; if (x <= p[0][0]) { out[i] = p[0][1]; continue; } if (x >= p[n - 1][0]) { out[i] = p[n - 1][1]; continue; } while (x > p[k + 1][0]) k++; const h = p[k + 1][0] - p[k][0], t = (x - p[k][0]) / h, a = t * t, b = a * t; out[i] = Math.min(1, Math.max(0, (2 * b - 3 * a + 1) * p[k][1] + (b - 2 * a + t) * h * m[k] + (3 * a - 2 * b) * p[k + 1][1] + (b - a) * h * m[k + 1])); } return out;
+  }
+  const flat = q => !q || q.length === 2 && !q[0][0] && !q[0][1] && q[1][0] === 1 && q[1][1] === 1, bent = c => c && ['rgb', 'r', 'g', 'b'].some(k => !flat(c[k]));
   const COPY = HEAD + `void main(){ outColor=vec4(src(vUv),1.); }`;
 
   let canvas, gl, vao, input, lutTex, lutKey, targets = [], tw = 0, th = 0;
@@ -107,7 +117,7 @@ Studio.GL = (() => {
     gl = canvas.getContext('webgl2', { preserveDrawingBuffer: true, antialias: false });
     if (!gl) throw new Error('Trình duyệt này không hỗ trợ WebGL2. Hãy cập nhật Chrome, Edge, Firefox hoặc Safari.');
     canvas.addEventListener('webglcontextlost', e => e.preventDefault());
-    canvas.addEventListener('webglcontextrestored', () => { progs.clear(); texA = texB = cubeTex = cubeId = null; tw = th = 0; lutKey = null; setup(); Studio.onRestore?.(); });
+    canvas.addEventListener('webglcontextrestored', () => { progs.clear(); texA = texB = cubeTex = cubeId = curveTex = curveKey = null; extra.clear(); tw = th = 0; lutKey = null; setup(); Studio.onRestore?.(); });
     setup();
   }
   function setup() {
@@ -168,6 +178,7 @@ Studio.GL = (() => {
     const passes = [], m = recipe.match, a = recipe.adjust;
     if (m && m.lut && m.strength > 0) passes.push(['#match', MATCH, { strength: m.strength, skin: m.skin }]);
     if (a && Object.values(a).some(v => v)) passes.push(['#adjust', ADJUST, a]);
+    if (bent(recipe.curve)) { const c = recipe.curve, key = JSON.stringify([c.rgb, c.r, c.g, c.b]); if (curveKey !== key) { const line = [[0, 0], [1, 1]], all = spline(c.rgb || line), d = new Float32Array(1024); ['r', 'g', 'b'].forEach((k, j) => { const q = spline(c[k] || line); for (let i = 0; i < 256; i++) d[i * 4 + j] = all[Math.round(q[i] * 255)]; }); gl.activeTexture(gl.TEXTURE5); curveTex ||= makeTex(gl.LINEAR); gl.bindTexture(gl.TEXTURE_2D, curveTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, 256, 1, 0, gl.RGBA, gl.FLOAT, d); curveKey = key; } passes.push(['#curve', CURVE, {}]); }
     if (recipe.hsl && Object.values(recipe.hsl).some(q => q.some(v => v))) passes.push(['#hsl', HSL, { band: new Float32Array([0, 1, 2, 3, 4, 5, 6, 7].flatMap(i => (recipe.hsl[i] || [0, 0, 0]).map(v => v / 100))) }]);
     { const o = recipe.tone; if (o && (o.ks || o.km || o.kh)) passes.push(['#tone', TONE, { cs: hex(o.cs), cm: hex(o.cm), ch: hex(o.ch), ks: o.ks / 100, km: o.km / 100, kh: o.kh / 100 }]); }
     { const q = recipe.cube, d = q && Studio.Cubes.get(q.id); if (d && q.k) { if (cubeId !== q.id) { cubeTex ||= gl.createTexture(); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_3D, cubeTex); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_3D, k, v); gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA16F, d.size, d.size, d.size, 0, gl.RGBA, gl.FLOAT, d.data); cubeId = q.id; } passes.push(['#cube', CUBE, { k_: q.k / 100, n_: d.size }]); } }
@@ -193,6 +204,7 @@ Studio.GL = (() => {
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, from);
       gl.uniform1i(loc('tex'), 0); gl.uniform1i(loc('lut'), 1);
       gl.uniform2f(loc('res'), w, h); gl.uniform1f(loc('px'), Math.min(w, h) / 1000); gl.uniform1f(loc('time'), time);
+      if (loc('curve')) { gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, curveTex); gl.uniform1i(loc('curve'), 5); gl.activeTexture(gl.TEXTURE0); }
       if (loc('cube')) { gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_3D, cubeTex); gl.uniform1i(loc('cube'), 4); gl.activeTexture(gl.TEXTURE0); }
       for (const k in u) Array.isArray(u[k]) || u[k] instanceof Float32Array ? gl.uniform3fv(loc(k), u[k]) : gl.uniform1f(loc(k), u[k]);
       gl.drawArrays(gl.TRIANGLES, 0, 3); from = t.tex;
@@ -211,6 +223,7 @@ Studio.GL = (() => {
   float inside(vec2 u){ return step(0.,u.x)*step(u.x,1.)*step(0.,u.y)*step(u.y,1.); }
   vec2 cam(vec2 u, float s, float r, vec2 o){ vec2 d=(u-.5)*vec2(asp,1.); float c=cos(r), n=sin(r); d=mat2(c,-n,n,c)*d/s; return d/vec2(asp,1.)+.5+o; }
   `;
+  let curveTex = null, curveKey = null; const extra = new Map();
   let texA, texB, cubeTex = null, cubeId = null;
   function mix(A, B, def, p) {
     if (!canvas) init(); const w = A.width, h = A.height; resize(w, h); if (!texA || !gl.isTexture(texA)) { texA = makeTex(gl.LINEAR); texB = makeTex(gl.LINEAR); }
@@ -232,6 +245,15 @@ Studio.GL = (() => {
     gl.uniform1i(loc('tex'), 0); gl.uniform2f(loc('res'), w, h); gl.uniform1f(loc('px'), Math.min(w, h) / 1000); gl.uniform1f(loc('time'), 0); gl.uniform3fv(loc('kc'), hex(o.color)); gl.uniform1f(loc('tol'), o.tol / 100); gl.uniform1f(loc('sof'), o.soft / 100); gl.uniform1f(loc('spill'), o.spill / 100);
     gl.drawArrays(gl.TRIANGLES, 0, 3); return canvas;
   }
+  /* Chạy một đoạn GLSL riêng. texs: {tên: canvas hoặc {w, h, data Float32 RGBA}}; ảnh vào có đủ độ trong, màu ra phải nhân sẵn độ trong.
+     Bảng số nằm ngược chiều dọc với ảnh: đọc bằng vec2(u, 1.-v). */
+  function run(id, code, w, h, texs, uni = {}) {
+    if (!canvas) init(); resize(w, h); const pr = program(id, HEAD + code); if (!pr) return null; gl.bindVertexArray(vao); gl.viewport(0, 0, w, h); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.useProgram(pr.p);
+    const loc = n => n in pr.loc ? pr.loc[n] : (pr.loc[n] = gl.getUniformLocation(pr.p, n)); let i = 6;
+    for (const k in texs) { const t = texs[k]; let q = extra.get(k); gl.activeTexture(gl.TEXTURE0 + i); if (!q || !gl.isTexture(q)) extra.set(k, q = makeTex(gl.LINEAR)); gl.bindTexture(gl.TEXTURE_2D, q); if (t.data) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, t.w, t.h, 0, gl.RGBA, gl.FLOAT, t.data); else { gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); } gl.uniform1i(loc(k), i++); }
+    gl.uniform2f(loc('res'), w, h); gl.uniform1f(loc('px'), Math.min(w, h) / 1000); gl.uniform1f(loc('time'), uni.time || 0);
+    for (const k in uni) { const v = uni[k]; if (typeof v === 'string') gl.uniform3fv(loc(k), hex(v)); else if (Array.isArray(v)) gl['uniform' + v.length + 'fv'](loc(k), v); else gl.uniform1f(loc(k), v); } gl.drawArrays(gl.TRIANGLES, 0, 3); gl.activeTexture(gl.TEXTURE0); return canvas;
+  }
   const maxSide = () => { if (!canvas) init(); return gl.getParameter(gl.MAX_TEXTURE_SIZE); };
-  return { render, mix, key, maxSide };
+  return { render, mix, key, run, spline, bent, maxSide };
 })();
