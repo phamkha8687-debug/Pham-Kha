@@ -1,0 +1,27 @@
+/* Danh sách font trong tab Chữ: [tên, độ đậm]. Font mới phải khai báo thêm trong css/fonts.css */
+Studio.fonts = [
+ ["Be Vietnam Pro", 700],
+ ["Montserrat", 800],
+ ["Oswald", 600],
+ ["Anton", 400],
+ ["Bungee", 400],
+ ["Lobster", 400],
+ ["Pacifico", 400],
+ ["Dancing Script", 700],
+ ["Playfair Display", 700],
+ ["Baloo 2", 700],
+ ["Charm", 700],
+ ["Patrick Hand", 400],
+ ["Bangers", 400],
+ ["Saira Condensed", 600],
+ ["Philosopher", 700],
+ ["Sedgwick Ave", 400],
+ ["Pangolin", 400],
+ ["VT323", 400],
+ ["Paytone One", 400],
+ ["Lemonada", 600],
+ ["Roboto Slab", 700],
+ ["Space Grotesk", 700],
+ ["Comfortaa", 700],
+ ["Great Vibes", 400]
+];

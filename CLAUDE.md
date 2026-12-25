@@ -1,0 +1,31 @@
+# Kha Studio
+
+Web sửa ảnh cá nhân, tiếng Việt, thuần HTML/CSS/JS, **không có bước build**.
+
+## Quy tắc
+- Phải chạy được khi mở `index.html` bằng `file://`: dùng `<script src>` thường, không dùng ES module, `fetch` hay CDN.
+- Không gọi API ngoài, không ghi API key vào code. Web phải dùng được khi chủ repo không còn gói Claude.
+- Chữ trên giao diện viết tiếng Việt, ngắn, dễ hiểu.
+- Hỏi chủ repo trước khi đổi giao diện. Kiểu đã chọn: "Phòng tối" (nền xám trung tính, nhấn đỏ `#e5392b`), tên "Kha Studio".
+- Không đổi `id` của hiệu ứng hoặc tham số đã có, vì preset đã lưu dựa vào chúng.
+
+## Cấu trúc
+- `js/core.js`: bộ dựng hình WebGL2. Thứ tự: màu theo mẫu → chỉnh → hiệu ứng. Chữ vẽ sau cùng bằng canvas 2D.
+- `js/match.js`: đo màu mẫu, tính bảng màu, tách khung hình video.
+- `js/text.js`, `js/fonts.js`, `css/fonts.css`: chữ và font.
+- `js/looks.js`: bộ phối sẵn. `js/app.js`: giao diện, hoàn tác, preset, xuất ảnh.
+
+## Thêm hiệu ứng
+```js
+Studio.effect({ id: 'ten', name: 'Tên hiện ra', params: [
+  { id: 'amount', name: 'Độ mạnh', min: 0, max: 1, def: .5 },      // số -> float p_amount
+  { id: 'tone', name: 'Màu', type: 'color', def: '#ff8800' }],     // màu -> vec3 p_tone
+  glsl: `vec3 fx(vec2 uv){ return mix(src(uv), p_tone, p_amount); }` });
+```
+Có sẵn: `src(uv)`, `luma(c)`, `hash(p)`, `noise(p)`, `blurAt(uv, r)`, `res`, `px`. `uv.y` hướng lên trên. Mọi khoảng cách phải nhân `px/res` để ảnh xuất giống ảnh xem trước. File mới thì thêm một dòng `<script>` trong `index.html`.
+
+## Kiểm tra
+`node tests/smoke.cjs [thư-mục-ảnh-chụp]` (cần `playwright` và `ffmpeg`), rồi xem ảnh chụp bằng mắt.
+
+## Kế hoạch
+Chặng 2: dựng video (timeline, cắt ghép, chuyển cảnh, nhạc, xuất MP4), dùng lại bộ hiệu ứng này.
