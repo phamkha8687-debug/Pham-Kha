@@ -115,7 +115,7 @@ function timeline() {
   lanes(P.overs, 2, s => Math.min((s.out - s.in) / s.speed, L.T - s.start), (s, r, l) => bar('o', s, r, l, media.get(s.m)?.name || 'Lớp chèn')); lanes(P.fxr, 1, s => s.len, (s, r, l) => bar('f', s, r, l, Studio.findEffect(s.fx)?.name || ''));
   const rows = []; for (const s of [...P.texts].sort((a, b) => a.start - b.start)) { let r = rows.findIndex(e => e <= s.start + .01); if (r < 0) r = rows.length < 2 ? rows.length : 1; rows[r] = s.start + s.len; const n = el('div', { className: 'tk' + (s.id === txt ? ' on' : ''), textContent: s.text.split('\n')[0] || '(trống)' }); n.style.left = s.start * pps + 'px'; n.style.width = Math.max(14, s.len * pps - 2) + 'px'; n.style.top = top + r * 27 + 'px'; n.dataset.tx = s.id; if (s.id === txt) n.append(handle('l', s, true), handle('r', s, true)); kids.push(n); }
   top += rows.length * 27; { const own = P.sfx.map(q => { q.start = q.t; return q; }); lanes(own, 2, s => s.len || .5, (s, r, l) => bar('s', s, r, l, sfxName(s))); P.sfx.forEach(q => { delete q.start; }); }
-  const auto1 = Render.sounds(P, L).slice(P.sfx.filter(s => s.t < L.T).length); for (const q of auto1) { const n = el('i', { className: 'sk' }); n.style.left = q.t * pps + 'px'; n.style.top = top + 1 + 'px'; kids.push(n); } if (auto1.length) top += 13; tl.style.height = $('#head').style.height = Math.max(innerWidth < 820 ? 132 : 158, top + 30) + 'px';
+  const auto1 = Render.sounds(P, L).slice(P.sfx.filter(s => s.t < L.T).length); for (const q of auto1) { const n = el('i', { className: 'sk' }); n.style.left = q.t * pps + 'px'; n.style.top = top + 1 + 'px'; kids.push(n); } if (auto1.length) top += 13; $('#track').style.height = tl.style.height = $('#head').style.height = Math.max(innerWidth < 820 ? 132 : 158, top + 30) + 'px';
   const mk = el('div', { className: 'mk', textContent: song ? '♪ ' + song.name : '+ Thêm nhạc' }); mk.style.left = 0; mk.style.width = Math.max(90, L.T * pps - 2) + 'px'; mk.onclick = () => { tab = 'nhac'; panel(); };
   if (song && P.beat) { const b = 60 / P.beat.bpm, every = b * pps > 7 ? 1 : 4; for (let s = P.beat.first, i = 0; s < L.T && i < 900; s += b * every, i++) { const n = el('i'); n.style.left = s * pps + 'px'; mk.append(n); } } kids.push(mk);
   track.replaceChildren(...kids); $('#undo').disabled = !hist.length; $('#redo').disabled = !redo.length;
@@ -240,8 +240,8 @@ async function build() {
   if (busy) return; pause(); const tpl = Auto.TEMPLATES.find(x => x.id === auto.tpl), list = mine(); busy = 'Đang chọn đoạn đẹp và cắt theo nhạc…'; panel(); await new Promise(r => setTimeout(r, 30));
   try {
     if (P.music.kind !== 'file' || !song) { P.music.kind = 'synth'; P.music.id = tpl.music; P.music.from = 0; P.music.bpm = null; await loadSong(); }
-    const keepTx = P.texts.filter(x => x.keep), r = Auto.build({ tpl, media: list, bpm: P.beat.bpm, target: auto.target, talk: auto.talk, title: auto.title ?? tpl.title, end: auto.end ?? tpl.end });
-    P.clips = r.clips; P.texts = [...r.texts, ...keepTx]; P.pulse = tpl.pulse; P.bars = !!tpl.bars; P.autoSfx = true; P.fx.adjust = { ...tpl.adjust }; P.fx.effects = lookFx(tpl);
+    const keepTx = P.texts.filter(x => x.keep), r = Auto.build({ tpl, media: list, bpm: P.beat.bpm, target: auto.target, talk: auto.talk, title: auto.title ?? tpl.title, end: auto.end ?? tpl.end, fw: RATIOS[P.ratio][0], fh: RATIOS[P.ratio][1] });
+    P.clips = r.clips; P.texts = [...r.texts, ...keepTx]; P.fxr = [...P.fxr.filter(f => !f.auto), ...r.fxr]; P.pulse = tpl.pulse; P.bars = !!tpl.bars; P.autoSfx = true; P.fx.adjust = { ...tpl.adjust }; P.fx.effects = lookFx(tpl);
     cur = txt = null; t = 0; busy = ''; commit(); follow(); panel(); draw(); toast(`Xong: ${P.clips.length} cảnh, ${fmt(L.T)}. Bấm phát để xem.`); if (auto.sub) await captions();
   } catch (e) { busy = ''; console.error(e); toast('Không dựng được: ' + e.message); panel(); }
 }
@@ -497,4 +497,11 @@ async function resume() {
   }, style ? '' : 'main'); resumeBtn = b; panel();
 }
 show(); icon(); panel(); resume();
+/* Cho nút Hỏi Claude biết đang làm gì. Không gồm tên file hay nội dung chữ. */
+if (Studio.Hoi) {
+  Studio.Hoi.info = () => { const n = x => Studio.findEffect(x)?.name || x, uniq = a => [...new Set(a)]; if (!P.clips.length) return 'Trang Video, chưa mở clip nào.';
+    const l = [`Trang Video, tab "${TABS.find(x => x[0] === tab)?.[1] || tab}", khung ${P.ratio}, dài ${L.T.toFixed(1)}s, ${P.clips.length} cảnh, đang ở giây ${t.toFixed(1)}`, `Chuyển cảnh: ${uniq(P.clips.map(c => c.tr?.id).filter(x => x && x !== 'none')).join(', ') || 'không'}`, `Hiệu ứng: ${uniq([...P.fx.effects.map(e => n(e.id)), ...P.clips.flatMap(c => c.effects.map(e => n(e.id))), ...P.fxr.map(f => n(f.fx))]).join(', ') || 'không'}`, `Chữ: ${P.texts.length} dòng, lớp chèn: ${P.overs.length}, tiếng động: ${P.sfx.length}, nhạc: ${P.music.kind === 'synth' ? P.music.id : P.music.kind ? 'nhạc riêng' : 'không'}`];
+    if (style?.cuts) l.push(`Mẫu đang nhái: ${JSON.stringify(style, (k, v) => typeof v === 'number' ? +v.toFixed(2) : k === 'name' || v instanceof Blob || ArrayBuffer.isView(v) || Array.isArray(v) && v.length > 40 ? undefined : v).slice(0, 1800)}`); l.push(`Trình duyệt: ${navigator.userAgent.slice(0, 120)}`); return l.join('\n'); };
+  Studio.Hoi.shot = async () => { if (!P.clips.length) return null; draw(); const v = $('#view'), c = Media.canvas(v.width, v.height); c.getContext('2d').drawImage(v, 0, 0); return c; };
+}
 })();

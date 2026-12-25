@@ -76,3 +76,8 @@ dialog form{display:grid;gap:16px}dialog h2{font:600 24px 'Saira Condensed',sans
 .grid.three{grid-template-columns:repeat(3,1fr)}.grid.three canvas{aspect-ratio:150/96}
 .own{position:relative;display:grid}.own .del{position:absolute;right:3px;top:3px;min-height:28px;width:28px;padding:0;background:#000a}
 .words button{min-height:34px;padding:5px 10px}.emoji{display:grid;grid-template-columns:repeat(8,1fr);gap:6px}.emoji button{padding:0;font-size:21px;min-height:42px}
+/* Hỏi Claude */
+.ask{margin-left:auto;white-space:nowrap}#hoi{width:min(470px,94vw)}#hoi[open]{display:grid;gap:14px}#hoi textarea{width:100%;resize:vertical;min-height:96px}#hoi .hint{margin:0}
+#hoi a.main{display:block;text-align:center;text-decoration:none;padding:13px;border-radius:8px}
+#hoi .check{display:flex;align-items:center;color:var(--ink)}
+@media(max-width:820px){.ask{padding:8px 9px;font-size:13px}}

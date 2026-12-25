@@ -191,4 +191,6 @@ const { selection } = UI.textStage({ texts: () => S.texts, sel: () => S.texts[se
 Object.assign(UI.hooks, { draw, commit, panel });
 new ResizeObserver(draw).observe(stage);
 buttons(); panel();
+/* Cho nút Hỏi Claude biết đang làm gì */
+if (Studio.Hoi) { Studio.Hoi.info = () => !$('#wrap') || $('#wrap').hidden ? 'Trang Ảnh, chưa mở ảnh nào.' : `Trang Ảnh, ảnh ${$('#view').width}x${$('#view').height}\nChỉnh màu: ${JSON.stringify(S.adjust)}\nHiệu ứng: ${JSON.stringify(S.effects)}\nChữ: ${S.texts.length} dòng\nTrình duyệt: ${navigator.userAgent.slice(0, 120)}`.slice(0, 2500); Studio.Hoi.shot = async () => { if ($('#wrap').hidden) return null; const v = $('#view'), c = document.createElement('canvas'); c.width = v.width; c.height = v.height; c.getContext('2d').drawImage(v, 0, 0); return c; }; }
 })();

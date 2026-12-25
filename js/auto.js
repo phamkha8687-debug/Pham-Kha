@@ -29,7 +29,7 @@ Studio.Auto = (() => {
   }
 
   /* o: {tpl, media[], bpm, target (giây, 0 = tự chọn), talk, title, end} -> {clips, texts} */
-  function build({ tpl, media, bpm, target, talk, title, end }) {
+  function build({ tpl, media, bpm, target, talk, title, end, fw = 1080, fh = 1920 }) {
     const beat = 60 / bpm, clips = [], speech = m => talk && m.kind === 'video' ? Studio.Media.speech(m) : [];
     let bi = 0; const nextLen = () => tpl.beats[bi++ % tpl.beats.length] * beat;
     const avg = tpl.beats.reduce((a, b) => a + b) / tpl.beats.length * beat, want = target || Math.min(60, Math.max(12, media.reduce((s, m) => s + (m.kind === 'photo' ? avg : Math.min(m.dur * .5, 14)), 0)));
@@ -38,7 +38,7 @@ Studio.Auto = (() => {
     for (const m of media) {
       const sp = speech(m);
       if (sp.length) { sp.forEach(([a, b], i) => clips.push(clip(m, a, b, { talk: true, zoom: i % 2 ? 9 : 0 }))); continue; } // đổi cỡ hình xen kẽ để chỗ cắt không bị giật
-      if (m.kind === 'photo') { clips.push(clip(m, 0, Math.max(1.2, nextLen()), { move: ['in', 'right', 'out', 'left'][clips.length % 4] })); continue; }
+      if (m.kind === 'photo') { clips.push(clip(m, 0, Math.max(1.2, nextLen()), { move: ['in', 'right', 'out', 'left', 'up', 'deep'][clips.length % (tpl.moves ? 6 : 4)] })); continue; }
       const n = Math.max(1, Math.min(8, Math.round(shots * weight(m) / W))), lens = Array.from({ length: n }, nextLen), L = Math.max(...lens);
       best(m, n, Math.min(L, m.dur)).forEach(([a, b], i) => { let l = Math.min(lens[i], b - a); if (l < lens[i]) l = Math.max(beat / 2, Math.floor(l / (beat / 2) + .01) * beat / 2); clips.push(clip(m, a, Math.min(m.dur, a + l), { vol: talk ? 35 : 0 })); });
     }
@@ -51,11 +51,14 @@ Studio.Auto = (() => {
       const add = Math.min(d / 2, mp.dur - p.out), pre = Math.min(d / 2, c.in); if (add + pre < d * .2 && (c.out - c.in) < .8) return;
       p.out += add; c.in -= pre; if (mc.kind === 'photo') { c.out = Math.min(mc.dur, c.out + d / 2); } c.tr = { id: t.id, d: +(d).toFixed(3) };
     });
+    let mi = 0, ri = 0; for (const c of clips) { const v = byId.get(c.m).kind === 'video'; if (c.talk) { if (tpl.moves?.includes('punch') && c.out - c.in > 2.5) c.move = 'punch'; } else { if (tpl.moves && v) c.move = tpl.moves[mi++ % tpl.moves.length]; if (tpl.ramps && v && c.out - c.in > .9) c.ramp = tpl.ramps[ri++ % tpl.ramps.length]; } }
     clips.forEach(c => { delete c.talk; });
-    const total = Studio.Render.layout({ clips }).T, texts = [], base = { wrap: 90, ...tpl.text, ain: tpl.ain, aout: tpl.aout };
-    if (title) texts.push(textAt({ ...base, text: title, y: .42 }, Math.min(.25, total / 10), Math.min(2.8, total * .6)));
-    if (end && total > 7) texts.push(textAt({ ...base, text: end, y: .45 }, total - 2.4, 2.3));
-    return { clips, texts };
+    const total = Studio.Render.layout({ clips }).T, texts = [], fxr = [], base = { wrap: 90, ...tpl.text, ain: tpl.ain, aout: tpl.aout };
+    const card = (id, text, at, len) => { const q = id && Studio.Titles.LIST.find(x => x.id === id); if (!q) return false; Studio.Titles.parts(q, fw, fh).forEach((p, i) => { const { at: d = 0, ...o } = p; if (i && text !== tpl.title && text !== tpl.end) return; texts.push(textAt({ ...o, text: i ? o.text : text }, at + d, Math.max(.4, len - d))); }); return true; };
+    if (tpl.hits) { const S = tpl.each * beat; let k = 0; for (let s = S; s < total - 1; s += S) { const f = Studio.findEffect(tpl.hits[k++ % tpl.hits.length]); fxr.push({ id: uid(), fx: f.id, params: Studio.UI.defaults(f), start: +s.toFixed(3), len: tpl.hold || Math.min(.5, beat), auto: true }); } }
+    if (title && !card(tpl.tt, title, Math.min(.25, total / 10), Math.min(3, total * .6))) texts.push(textAt({ ...base, text: title, y: .42 }, Math.min(.25, total / 10), Math.min(2.8, total * .6)));
+    if (end && total > 7 && !card(tpl.et, end, total - 2.6, 2.5)) texts.push(textAt({ ...base, text: end, y: .45 }, total - 2.4, 2.3));
+    return { clips, texts, fxr };
   }
   const textAt = (o, start, len) => ({ ...Studio.Text.make({ ain: 'fade', aout: 'fade', loop: 'none', ...o }), id: uid(), start, len });
   return { TEMPLATES, build, clip, textAt, uid, best };

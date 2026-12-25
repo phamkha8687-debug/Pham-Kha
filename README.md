@@ -15,7 +15,7 @@ Web sửa ảnh và dựng video cá nhân: lấy màu từ video mẫu, hiệu 
 
 - **Mẫu:** lấy ánh sáng và màu từ video hoặc ảnh, chọn từng khung hình, giữ màu da, dò hiệu ứng quen thuộc trong mẫu.
 - **Chỉnh, Cắt:** 10 thanh chỉnh, 7 tỉ lệ khung, xoay, lật, nghiêng, phóng to.
-- **Hiệu ứng:** 19 hiệu ứng cho ảnh, 23 cho video, chồng nhiều lớp, đổi thứ tự.
+- **Hiệu ứng:** 53 hiệu ứng cho ảnh, 67 cho video, chia 8 nhóm, chồng nhiều lớp, đổi thứ tự.
 - **Chữ:** 71 font đủ dấu tiếng Việt chia nhóm, tải thêm font của bạn, 32 kiểu (chuyển màu, viền đôi, khối 3D, neon, rỗng ruột, nền từng dòng), tô màu nhấn từng từ, lưu kiểu riêng.
 - **Tiêu đề động (Video):** 29 mẫu cho vlog, điện ảnh, TikTok, YouTube, thể thao; 25 kiểu hiện ra, kể cả từng từ và từng chữ cái.
 - **Preset:** 8 bộ phối sẵn, lưu công thức riêng, sao lưu ra file.
@@ -23,9 +23,18 @@ Web sửa ảnh và dựng video cá nhân: lấy màu từ video mẫu, hiệu 
 ## Dựng video
 
 1. Bấm **Video**, chọn nhiều clip và ảnh cùng lúc.
-2. Chọn một kiểu (Vlog hằng ngày, Mở hộp, Tập luyện, Du lịch, Ăn uống, Điện ảnh, Băng cũ, Recap), bấm **Tự dựng**.
-3. Chỉnh lại nếu muốn: cắt, dời, đổi tốc độ, 18 kiểu chuyển cảnh, chữ chuyển động, phụ đề, nhạc, màu theo mẫu.
+2. Chọn một kiểu trong 20 kiểu (vlog, Reels, velocity, phim du lịch, phòng gym, đám cưới, bán hàng, nhảy...), bấm **Tự dựng**.
+3. Chỉnh lại nếu muốn: cắt, dời, đổi tốc độ, 71 kiểu chuyển cảnh, chữ chuyển động, phụ đề, nhạc, màu theo mẫu.
 4. **Xuất video** ra MP4.
+
+**Công cụ thêm:**
+- **Chèn:** video nhỏ ở góc, cảnh minh hoạ, logo, xoá phông xanh.
+- **Clip:** tốc độ lên xuống, mốc chuyển động, đóng băng, tua ngược, 14 kiểu máy quay.
+- **Nhạc:** 20 bài có sẵn, khoảng 70 tiếng động, tải tiếng riêng, thu âm lời đọc, 12 kiểu đổi giọng.
+- **Hiệu ứng → Một đoạn:** hiệu ứng chỉ chạy vài giây, hoặc rải theo nhịp nhạc.
+- **Màu:** chỉnh từng dải màu, nhuộm vùng tối và sáng, mở file `.cube`.
+
+**Hỏi Claude:** nút trên đầu trang mở Claude với câu hỏi viết sẵn, gắn đúng repo này. Cần đăng nhập Claude và còn gói có Claude Code. Phần còn lại của web không cần.
 
 **Nhái video mẫu:** tab **Tự dựng → Chọn video mẫu**, đợi web xem xong rồi chọn clip và ảnh của bạn. Web đo từng chỗ cắt, chuyển cảnh, màu, hiệu ứng và nhạc của mẫu, rồi lắp clip của bạn vào đúng khuôn đó. Mẫu đã học được lưu lại để dùng lần sau. Web không đọc được chữ và font trong mẫu; hiệu ứng lạ thì thay bằng kiểu gần nhất hoặc cắt thẳng. Nhạc của mẫu thuộc về người khác, đăng lên có thể bị tắt tiếng.
 

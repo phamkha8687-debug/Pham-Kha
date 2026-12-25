@@ -44,3 +44,9 @@ Phiếu là một ảnh gồm các khung hình, mốc giây và số đo. Xem ph
 - `vendor/` là thư viện ngoài, giữ nguyên bản gốc.
 - `js/asr.js`: nghe tiếng Việt thành chữ (mô hình Zipformer + onnxruntime-web trong `vendor/nghe-viet/`, chỉ nạp khi bấm). Phụ đề là chữ có `sub: true`, neo vào clip gốc bằng `m` (clip), `s`, `sl`, `wt` (giây trong clip gốc), xem `follows()` trong `js/video.js`.
 - Kiểm tra phụ đề: `KHA_NOI=video-co-tieng-noi.mp4 node tests/video.cjs thư-mục subs`.
+- `js/transitions.js`: 53 chuyển cảnh GLSL (`glsl: vec3 tr(vec2 uv,float p)`), nhóm ở `Studio.transitionCats`. `js/effects/moi.js`: hiệu ứng thêm và bảng nhóm `Studio.fxCats`, hiệu ứng mới phải có `cat`.
+- `js/sounds.js`: tiếng động `[id, tên, nhóm]`. `js/music.js`: nhạc tự soạn, trộn thẳng vào mảng. `js/voice.js`: đổi giọng.
+- `js/templates.js`: mẫu dựng thêm, dùng mẫu tiêu đề (`tt`, `et`), chớp theo nhịp (`hits`, `each`), tốc độ (`ramps`), máy quay (`moves`).
+- `js/hoi.js`: nút Hỏi Claude, chỉ là link `claude.ai/code?prompt=...&repositories=...`. Không gửi tên file hay nội dung chữ của chủ repo.
+- Dự án video: `P.clips` (có `ramp`, `kf` mốc 0..1, `rot`, `flip`, `voice`, `orig` khi tua ngược), `P.overs` lớp chèn, `P.fxr` hiệu ứng theo đoạn, `P.sfx` `{id, fx, t, vol, len, name?, voice?}` (`fx` bắt đầu bằng `f:` là file riêng trong IndexedDB `files`), `P.lay` id media không phải clip chính, `P.fx.hsl/tone/cube` màu. Đổi giữa giây trên dòng thời gian và giây trong clip luôn qua `Render.srcOf`, `Render.outOf`, không chia cho `speed`.
+- Kiểm tra: `node tests/video.cjs thư-mục <job>`, job: desktop, exporting, phone, units, chu, mimic, subs, congcu, kieu (đặt `KHA_PHAN=0..2` để chia ba), hoi. Trang Ảnh: `node tests/smoke.cjs thư-mục`.

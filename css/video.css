@@ -41,3 +41,9 @@ body:has(.vid) #toast{top:72px;bottom:auto}
 .sfxs{display:grid;gap:6px}.sfxs .item button:first-child{flex:1;text-align:left;justify-content:flex-start}
 .bands i{display:block;width:20px;height:20px;border-radius:50%}.bands button{padding:9px}.stack{display:grid;gap:10px}
 .fxs canvas{aspect-ratio:1}
+/* Nhiều hàng quá thì cuộn dọc, chừa chỗ cho hình */
+#tl{max-height:min(46dvh,400px);overflow-y:auto}#head{max-height:min(46dvh,400px)}
+@media(max-width:820px){#tl,#head{max-height:30dvh}}
+/* Điện thoại: ưu tiên chỗ cho bảng công cụ, dòng thời gian cuộn dọc trong khung thấp */
+@media(max-width:820px){.vid #stage{height:29dvh}#tl,#head{max-height:max(126px,19dvh)}.vid #bar{padding-block:4px}}
+@media(max-width:480px){body:has(.vid) header h1{display:none}}
