@@ -33,6 +33,18 @@ const out = process.argv[2] || fs.mkdtempSync(path.join(os.tmpdir(), 'kha-')), u
   await p.screenshot({ path: out + '/1-mau.png' }); await p.click('text=Bỏ mẫu'); await p.waitForTimeout(200);
   assert(diff(orig, await snap()) < .5, 'bỏ mẫu phải về ảnh gốc');
 
+  // Dò hiệu ứng: cảnh sạch thì không được báo, cảnh có hiệu ứng thì phải nhận ra
+  const seen = await p.evaluate(async f => { const i = new Image(); i.src = 'data:image/png;base64,' + f; await i.decode(); const out = {};
+    for (const id of ['', 'grain', 'vignette', 'rgbsplit', 'filmborder', 'blur']) { const c = document.createElement('canvas'); c.width = 1080; c.height = 1440; const x = c.getContext('2d'); x.drawImage(i, 0, 0, 1080, 1440);
+      const e = Studio.findEffect(id); if (e) x.drawImage(Studio.GL.render(c, { effects: [{ id, params: Object.fromEntries(e.params.map(q => [q.id, q.def])) }] }), 0, 0);
+      const s = document.createElement('canvas'); s.width = 360; s.height = 480; s.getContext('2d').drawImage(c, 0, 0, 360, 480); const z = document.createElement('canvas'); z.width = z.height = 480; z.getContext('2d').drawImage(c, -200, -450); s.crop = z; s.native = 1080;
+      const r = Studio.Detect.run([s]); out[id || 'sach'] = [r.found.map(q => q.id + ':' + JSON.stringify(q.params)), r.raw]; } return out; }, fs.readFileSync(photo, 'base64'));
+  for (const k in seen) console.log('Dò', k, '->', seen[k][0].join(' ') || 'không có'); assert.equal(seen.sach[0].length, 0, 'báo nhầm trên cảnh sạch');
+  for (const [k, v] of Object.entries({ grain: 'grain', vignette: 'vignette', rgbsplit: 'rgbsplit', filmborder: 'filmborder', blur: 'soft' })) assert(seen[k][0].length === 1 && seen[k][0][0].startsWith(v), 'dò sai ' + k);
+  assert(/"angle":0/.test(seen.rgbsplit[0][0]), 'ngược hướng lệch màu');
+  await p.setInputFiles('#panel input[type=file]', vid); await p.waitForSelector('.frames'); await p.click('text=Dò hiệu ứng'); await p.waitForTimeout(300); console.log('Video:', await p.textContent('#toast'));
+  await tab('mau'); const [ph] = await Promise.all([p.waitForEvent('download'), p.click('text=Xuất phiếu mẫu')]); await ph.saveAs(out + '/phieu-mau.jpg'); await p.screenshot({ path: out + '/7-do.png' });
+  while (await p.isEnabled('#undo')) await p.click('#undo');
   await tab('fx'); await p.waitForTimeout(3500); await p.screenshot({ path: out + '/2-hieu-ung.png' });
   const ids = await p.evaluate(() => Studio.effects.map(e => e.id));
   for (const id of ids) { await p.click(`[data-fx=${id}]`); await p.waitForTimeout(150); const d = diff(orig, await snap()); assert(d > .02, `hiệu ứng ${id} không thay đổi ảnh (${d})`); await p.click('.fx button:has-text("Xoá")'); }

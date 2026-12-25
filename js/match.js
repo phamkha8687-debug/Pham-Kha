@@ -81,7 +81,9 @@ Studio.Match = (() => {
         const at = D * (i + .5) / count;
         await wait('seeked', 20000, () => { v.currentTime = at; });
         const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(v.videoWidth * k)); c.height = Math.max(1, Math.round(v.videoHeight * k));
-        c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); c.time = at; out.push(c); onProgress?.(i + 1, count);
+        c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); c.time = at; c.native = Math.min(v.videoWidth, v.videoHeight); c.size = v.videoWidth + '×' + v.videoHeight;
+        const z = document.createElement('canvas'); z.width = Math.min(480, v.videoWidth); z.height = Math.min(480, v.videoHeight); // mảnh giữa, giữ nguyên độ nét để đo hạt
+        z.getContext('2d').drawImage(v, (z.width - v.videoWidth) / 2 | 0, (z.height - v.videoHeight) / 2 | 0); c.crop = z; out.push(c); onProgress?.(i + 1, count);
       }
       return out;
     } finally { v.removeAttribute('src'); v.load(); URL.revokeObjectURL(url); }

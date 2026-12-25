@@ -1,4 +1,5 @@
-/* Bộ phối sẵn. adjust: từ -100 đến 100. effects: [id, {tham số khác mặc định}] */
+/* Bộ phối sẵn. adjust: từ -100 đến 100. effects: [id, {tham số khác mặc định}]
+   match (không bắt buộc): kết quả Studio.Match.stats(...) của một video mẫu, để bộ phối mang luôn màu của mẫu. */
 Studio.look({ name: 'Phim nắng', adjust: { temp: 28, contrast: 12, highlights: -18, fade: 14, saturation: 6 }, effects: [['grain', { amount: .25 }], ['lightleak', { amount: .35 }]] });
 Studio.look({ name: 'Đêm phố', adjust: { temp: -22, tint: 14, contrast: 24, shadows: -10, vibrance: 25 }, effects: [['glow', { amount: .55, radius: 70 }], ['vignette', { amount: .45 }]] });
 Studio.look({ name: 'Hàn trong', adjust: { exposure: 14, contrast: -14, shadows: 24, temp: -6, saturation: -8, vibrance: 14 }, effects: [['soft', { amount: .28 }]] });

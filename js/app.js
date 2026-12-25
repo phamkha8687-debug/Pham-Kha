@@ -1,6 +1,6 @@
 /* Giao diện và trạng thái của Kha Studio */
 (() => {
-const $ = s => document.querySelector(s), { GL, Match, Text } = Studio;
+const $ = s => document.querySelector(s), { GL, Match, Text, Detect } = Studio;
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(k => k != null)); return n; };
 const clone = o => JSON.parse(JSON.stringify(o)), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
@@ -93,7 +93,19 @@ async function openRef(file) {
     busy = ''; pickRef(-1);
   } catch (e) { busy = ''; toast(e.message); panel(); }
 }
-function pickRef(i) { refPick = i; S.match.ref = Match.stats(i < 0 ? refFrames : [refFrames[i]]); commit(); panel(); draw(); }
+function pickRef(i) { refPick = i; S.match.ref = Match.stats(Detect.trim(i < 0 ? refFrames : [refFrames[i]])); commit(); panel(); draw(); }
+
+function detect() {
+  const { found } = Detect.run(refFrames), add = found.filter(f => !S.effects.some(e => e.id === f.id));
+  for (const f of add) S.effects.push({ id: f.id, params: defaults(Studio.findEffect(f.id), f.params) });
+  const names = found.map(f => Studio.findEffect(f.id).name).join(', ');
+  commit(); draw(); if (add.length) { tab = 'fx'; panel(); }
+  toast(!found.length ? 'Không thấy hiệu ứng quen thuộc nào. Hãy xuất phiếu mẫu rồi gửi cho Claude.' : add.length ? `Đã bật: ${names}. Kéo thanh để chỉnh lại.` : `Mẫu có: ${names}. Bạn đang bật sẵn rồi.`);
+}
+async function sheet() {
+  await document.fonts.load('700 19px "Be Vietnam Pro"', 'Phiếu mẫu'); await document.fonts.load('500 15px "Be Vietnam Pro"', 'Cỡ gốc');
+  Detect.sheet(refFrames, Detect.run(refFrames)).toBlob(b => { download(b, 'phieu-mau.jpg'); toast('Đã lưu phiếu mẫu. Gửi ảnh này cho Claude kèm điều bạn muốn.'); }, 'image/jpeg', .9);
+}
 
 /* ---------- Mảnh giao diện ---------- */
 let toastT; function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 4500); }
@@ -137,7 +149,8 @@ const PANELS = {
       p.append(hint('Chọn khung có màu bạn thích nhất:'), g);
     }
     p.append(slider('Độ giống', () => S.match.strength, v => S.match.strength = v, { min: 0, def: 85 }), slider('Giữ màu da', () => S.match.skin, v => S.match.skin = v, { min: 0, def: 65 }),
-      hint('Ảnh chụp càng gần ánh sáng của mẫu thì càng khớp.'), btn('Bỏ mẫu', () => { S.match.ref = null; refFrames = []; commit(); panel(); draw(); }));
+      hint('Ảnh chụp càng gần ánh sáng của mẫu thì càng khớp.'),
+      ...(refFrames.length ? [h2('Hiệu ứng trong mẫu'), el('div', { className: 'row' }, btn('Dò hiệu ứng', detect), btn('Xuất phiếu mẫu', sheet)), hint('Dò hiệu ứng là phép đo nên có lúc đoán sai. Mẫu khó thì xuất phiếu, gửi cho Claude để thêm hiệu ứng mới vào web.')] : []), btn('Bỏ mẫu', () => { S.match.ref = null; refFrames = []; commit(); panel(); draw(); }));
   },
   chinh(p) {
     p.append(h2('Chỉnh ánh sáng và màu'));
@@ -186,8 +199,8 @@ const PANELS = {
   },
   preset(p) {
     const g = el('div', { className: 'grid' }), list = [];
-    for (const l of Studio.looks) { const cv = el('canvas', { width: 90, height: 90 }), b = btn('', () => { S.adjust = { ...l.adjust }; S.effects = lookFx(l); commit(); draw(); toast(`Đã áp "${l.name}"`); }); b.append(cv, l.name); g.append(b);
-      list.push([cv, { adjust: Object.fromEntries(ADJ.map(([id]) => [id, (l.adjust[id] || 0) / 100])), effects: lookFx(l) }]); }
+    for (const l of Studio.looks) { const cv = el('canvas', { width: 90, height: 90 }), b = btn('', () => { S.adjust = { ...l.adjust }; S.effects = lookFx(l); if (l.match) { S.match.ref = l.match; refFrames = []; } commit(); draw(); toast(`Đã áp "${l.name}"`); }); b.append(cv, l.name); g.append(b);
+      list.push([cv, { ...(l.match && { match: { lut: Match.lut(photoStats, l.match), strength: S.match.strength / 100, skin: S.match.skin / 100 } }), adjust: Object.fromEntries(ADJ.map(([id]) => [id, (l.adjust[id] || 0) / 100])), effects: lookFx(l) }]); }
     p.append(h2('Phối sẵn'), g, h2('Preset của tôi'));
     const mine = store();
     if (!mine.length) p.append(hint('Chưa có. Chỉnh ảnh ưng ý rồi lưu công thức lại để dùng cho ảnh sau, kể cả màu lấy từ video mẫu.'));

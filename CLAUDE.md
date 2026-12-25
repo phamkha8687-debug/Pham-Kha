@@ -12,6 +12,7 @@ Web sửa ảnh cá nhân, tiếng Việt, thuần HTML/CSS/JS, **không có bư
 ## Cấu trúc
 - `js/core.js`: bộ dựng hình WebGL2. Thứ tự: màu theo mẫu → chỉnh → hiệu ứng. Chữ vẽ sau cùng bằng canvas 2D.
 - `js/match.js`: đo màu mẫu, tính bảng màu, tách khung hình video.
+- `js/detect.js`: dò hiệu ứng bằng phép đo, xuất phiếu mẫu.
 - `js/text.js`, `js/fonts.js`, `css/fonts.css`: chữ và font.
 - `js/looks.js`: bộ phối sẵn. `js/app.js`: giao diện, hoàn tác, preset, xuất ảnh.
 
@@ -23,6 +24,9 @@ Studio.effect({ id: 'ten', name: 'Tên hiện ra', params: [
   glsl: `vec3 fx(vec2 uv){ return mix(src(uv), p_tone, p_amount); }` });
 ```
 Có sẵn: `src(uv)`, `luma(c)`, `hash(p)`, `noise(p)`, `blurAt(uv, r)`, `res`, `px`. `uv.y` hướng lên trên. Mọi khoảng cách phải nhân `px/res` để ảnh xuất giống ảnh xem trước. File mới thì thêm một dòng `<script>` trong `index.html`.
+
+## Khi chủ repo gửi phiếu mẫu
+Phiếu là một ảnh gồm các khung hình, mốc giây và số đo. Xem phiếu, viết hiệu ứng còn thiếu trong `js/effects/`, thêm một `Studio.look` vào `js/looks.js` (kiểu chữ mới thì thêm vào `styles` trong `js/text.js`). Muốn bộ phối mang màu của mẫu thì cắt khung hình từ phiếu, chạy `Studio.Match.stats([...])` rồi đặt vào `match`. Kiểm tra xong thì commit và đẩy lên `main`.
 
 ## Kiểm tra
 `node tests/smoke.cjs [thư-mục-ảnh-chụp]` (cần `playwright` và `ffmpeg`), rồi xem ảnh chụp bằng mắt.
