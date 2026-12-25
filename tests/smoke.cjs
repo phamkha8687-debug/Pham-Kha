@@ -64,7 +64,7 @@ const out = process.argv[2] || fs.mkdtempSync(path.join(os.tmpdir(), 'kha-')), u
   await tab('cat'); await p.click('#panel >> text="4:5"'); await p.click('text=Xoay 90°'); await p.locator('label.sl:has-text("Nghiêng") input').fill('12'); await p.waitForTimeout(300); await p.screenshot({ path: out + '/4-cat.png' });
   const corner = await p.evaluate(() => { const v = document.querySelector('#view'), x = v.getContext('2d'); return [[1, 1], [v.width - 2, 1], [1, v.height - 2], [v.width - 2, v.height - 2]].map(q => x.getImageData(...q, 1, 1).data[3]); }); assert.deepEqual(corner, [255, 255, 255, 255], 'xoay không được lòi góc trống');
   await tab('preset'); await p.waitForTimeout(1500); await p.fill('#panel input[type=text]', 'Thử'); await p.click('text=Lưu công thức hiện tại'); assert.equal(await n(), 1); await p.waitForTimeout(1500); await p.screenshot({ path: out + '/5-preset.png' });
-  await p.reload(); await p.setInputFiles('#photo', photo); await tab('preset'); assert.equal(await n(), 1, 'preset còn sau khi tải lại');
+  await p.reload(); await p.setInputFiles('#photo', photo); await p.waitForSelector('#photo2, #wrap:not([hidden])'); await p.waitForTimeout(800); await tab('preset'); await p.waitForSelector('.item', { timeout: 5000 }).catch(() => {}); assert.equal(await n(), 1, 'preset còn sau khi tải lại');
 
   await p.click('#save'); const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#dosave')]); const f = path.join(out, dl.suggestedFilename()); await dl.saveAs(f);
   const dim = execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', f]).toString().trim(); assert.equal(dim, '1500,2000'); console.log('Ảnh xuất', dim);

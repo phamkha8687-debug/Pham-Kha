@@ -32,3 +32,4 @@ progress{width:100%;height:10px;accent-color:var(--red);margin:14px 0 8px}#done{
 @media(max-width:480px){body:has(.vid) header{flex-wrap:nowrap}body:has(.vid) .tools{width:auto}}
 body:has(.vid) #toast{top:72px;bottom:auto}
 .big{position:sticky;bottom:0;z-index:6;box-shadow:0 0 0 6px var(--bg)}
+.item.sub{display:flex;gap:6px}.item.sub input{flex:1;min-width:0}.item.sub button{flex:none;overflow:visible;min-width:44px;font-variant-numeric:tabular-nums}

@@ -40,3 +40,5 @@ Phiếu là một ảnh gồm các khung hình, mốc giây và số đo. Xem ph
 - Hiệu ứng động: trong GLSL dùng `time` (giây) hoặc `tick(fps)`. Ở `time = 0` phải giống ảnh tĩnh. Chỉ có nghĩa khi chuyển động thì thêm `video: true`.
 - Không đổi `id` của chuyển cảnh, mẫu dựng, nhạc, tiếng động đã có.
 - `vendor/` là thư viện ngoài, giữ nguyên bản gốc.
+- `js/asr.js`: nghe tiếng Việt thành chữ (mô hình Zipformer + onnxruntime-web trong `vendor/nghe-viet/`, chỉ nạp khi bấm). Phụ đề là chữ có `sub: true`, neo vào clip gốc bằng `m` (clip), `s`, `sl`, `wt` (giây trong clip gốc), xem `follows()` trong `js/video.js`.
+- Kiểm tra phụ đề: `KHA_NOI=video-co-tieng-noi.mp4 node tests/video.cjs thư-mục subs`.

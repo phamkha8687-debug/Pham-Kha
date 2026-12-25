@@ -51,6 +51,10 @@ Studio.Text = (() => {
     return { fs, sp, lines, box, R };
   }
 
+  function wordAt(m, n) {
+    for (const l of m.lines) for (const w of l.s.matchAll(/\S+/g)) if (n-- === 0) { const a = split(l.s.slice(0, w.index)).length, k = split(w[0]).length, g = l.gl[a], z = l.gl[a + k - 1]; return { gl: m.sp ? l.gl.slice(a, a + k).map(q => ({ s: q.c, x: l.x + q.x, y: l.y, w: q.w })) : [{ s: w[0], x: l.x + g.x, y: l.y, w: z.x + z.w - g.x }] }; }
+    return null;
+  }
   const rgba = (h, a) => `rgba(${[1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(',')},${a})`;
   function draw(ctx, t, W, H) {
     const m = layout(ctx, t, W, H), { fs } = m;
@@ -61,6 +65,8 @@ Studio.Text = (() => {
       ctx.beginPath(); const r = Math.min(w, h) / 2 * t.bgRound / 100;
       ctx.roundRect ? ctx.roundRect(b.x - p, b.y - p / 2, w, h, r) : ctx.rect(b.x - p, b.y - p / 2, w, h); ctx.fill();
     }
+    const on = t.on >= 0 && !m.R && t.show == null ? wordAt(m, t.on) : null; // từ đang nói trong phụ đề
+    if (on && t.hiBox) { ctx.fillStyle = t.hi; for (const g of on.gl) { ctx.beginPath(); const q = [g.x - fs * .16, g.y - fs * .6, g.w + fs * .32, fs * 1.2]; ctx.roundRect ? ctx.roundRect(...q, fs * .22) : ctx.rect(...q); ctx.fill(); } }
     let left = t.show == null ? Infinity : Math.round(t.show * m.lines.reduce((n, l) => n + l.gl.length, 0)); const quota = left;
     const each = op => { left = quota; for (const l of m.lines) {
       if (!m.R && left < l.gl.length) { const n = left; left = 0; if (n) { const s = l.gl.slice(0, n).map(g => g.c).join(''); if (m.sp) l.gl.slice(0, n).forEach(g => op(g.c, l.x + g.x, l.y)); else op(s, l.x, l.y); } continue; }
@@ -82,8 +88,8 @@ Studio.Text = (() => {
       for (const b of [1.1, .55, .22]) { ctx.shadowBlur = fs * b * t.glow / 100; fill(); } ctx.restore();
     }
     if (sw) { ctx.strokeStyle = t.strokeColor; stroke(); }
-    ctx.fillStyle = t.color; fill(); ctx.restore();
-    return m.box;
+    ctx.fillStyle = t.color; fill(); if (on && !t.hiBox) { ctx.fillStyle = t.hi; for (const g of on.gl) ctx.fillText(g.s, g.x, g.y); }
+    ctx.restore(); return m.box;
   }
   function box(ctx, t, W, H) { ctx.save(); const b = layout(ctx, t, W, H).box; ctx.restore(); return b; }
   return { make, styles, plain, load, draw, box, weight };

@@ -26,6 +26,8 @@ Web sửa ảnh và dựng video cá nhân: lấy màu từ video mẫu, hiệu 
 3. Chỉnh lại nếu muốn: cắt, dời, đổi tốc độ, 13 kiểu chuyển cảnh, chữ chuyển động, phụ đề, nhạc, màu theo mẫu.
 4. **Xuất video** ra MP4.
 
+**Phụ đề tự động:** tab **Chữ → Tự nghe và viết phụ đề**. Web nghe tiếng Việt ngay trên máy, viết thành chữ, từ đang nói sáng lên. Lần đầu tải bộ nghe khoảng 80 MB. Tên riêng, tiếng Anh hoặc chỗ ồn có thể sai, sửa trong danh sách ngay bên dưới. Tải được file `.srt` để đăng YouTube.
+
 Muốn cắt theo nhạc của bạn thì chọn nhạc ở tab **Nhạc** trước rồi mới bấm Tự dựng. Nên dùng Chrome hoặc Edge bản mới. Dự án tự lưu trong trình duyệt để mở lại sau. Nhạc và tiếng động có sẵn do web tự tạo.
 
 ## Thêm hiệu ứng cùng Claude
