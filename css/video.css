@@ -47,3 +47,7 @@ body:has(.vid) #toast{top:72px;bottom:auto}
 /* Điện thoại: ưu tiên chỗ cho bảng công cụ, dòng thời gian cuộn dọc trong khung thấp */
 @media(max-width:820px){.vid #stage{height:29dvh}#tl,#head{max-height:max(126px,19dvh)}.vid #bar{padding-block:4px}}
 @media(max-width:480px){body:has(.vid) header h1{display:none}}
+
+/* Vùng che, khung an toàn, chờ bấm chọn vật */
+.bk.h{background:#6a4a78}.aim #wrap{cursor:crosshair;outline:2px solid var(--red);outline-offset:3px}
+#safe{position:absolute;inset:0;pointer-events:none;z-index:2}#safe[hidden]{display:none}#safe::before{content:"";position:absolute;left:4%;right:15%;top:9%;bottom:21%;border:1.5px dashed #ffffffb0;border-radius:6px;box-shadow:0 0 0 1px #0006}#safe::after{content:"";position:absolute;right:0;top:44%;bottom:21%;width:15%;background:#ffffff1f}

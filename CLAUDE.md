@@ -50,3 +50,13 @@ Phiếu là một ảnh gồm các khung hình, mốc giây và số đo. Xem ph
 - `js/hoi.js`: nút Hỏi Claude, chỉ là link `claude.ai/code?prompt=...&repositories=...`. Không gửi tên file hay nội dung chữ của chủ repo.
 - Dự án video: `P.clips` (có `ramp`, `kf` mốc 0..1, `rot`, `flip`, `voice`, `orig` khi tua ngược), `P.overs` lớp chèn, `P.fxr` hiệu ứng theo đoạn, `P.sfx` `{id, fx, t, vol, len, name?, voice?}` (`fx` bắt đầu bằng `f:` là file riêng trong IndexedDB `files`), `P.lay` id media không phải clip chính, `P.fx.hsl/tone/cube` màu. Đổi giữa giây trên dòng thời gian và giây trong clip luôn qua `Render.srcOf`, `Render.outOf`, không chia cho `speed`.
 - Kiểm tra: `node tests/video.cjs thư-mục <job>`, job: desktop, exporting, phone, units, chu, mimic, subs, congcu, kieu (đặt `KHA_PHAN=0..2` để chia ba), hoi. Trang Ảnh: `node tests/smoke.cjs thư-mục`.
+
+## Nhận người, tách nền, công cụ kiểu Photoshop
+- `vendor/nhan-dien/`: mô hình đóng gói thành `.js` (`nguoi` phân vùng người 256x256, `vat` vật nổi bật, `mat` tìm mặt, `luoimat` 478 điểm). Chỉ nạp khi bấm. `js/ort.js` nạp onnxruntime và mô hình, `js/ai.js` (`Studio.Ai`) là các hàm nhận diện, `js/heal.js` lấp nền, `js/face.js` làm đẹp bề mặt da. **Không thêm bóp mặt, đổi dáng người**.
+- Trang Ảnh: `js/layers.js` lớp và điểm ảnh, `js/tools.js` các bảng Tách nền, Cọ, Chọn, Mặt, Lớp. Kiểm tra: `node tests/photo.cjs thư-mục <job>`, job: tach, chon, co, lop, mat, dien-thoai.
+- `GL.run(id, glsl, w, h, texs, uniforms)` chạy một đoạn GLSL có `main` riêng. Kết quả nằm trên canvas chung, phải chép ra ngay.
+- Trang Video, `js/cut.js`: `Studio.Cut.analyse(m, a, b)` xem clip 10 hình mỗi giây, cất mặt nạ [người, da]; `Cut.apply` ghép vào hình trước khi `Render.place`. Clip và lớp chèn có `cut {mode: nen|mau|anh|trong, blur, bw, dim, color, pic, line, lineColor, soft}`, `skin` 0..100, `steady` 0..100, `fix` (màu riêng). Chữ có `behind: true`.
+- `js/track.js`: `follow` bám vật, `faces` tìm mặt, `shake`/`steady` chống rung. Thứ đang bám có `track {m, pts: [[giây trong clip gốc, x, y, cỡ]], a, grow, live?}`, độ lệch lúc `t` lấy từ `Render.drift`.
+- `P.masks` vùng che `{start, len, x, y, size, ar, shape, mode: mo|o|den, k, face?, track?}`. Vùng che mặt (`track.live`) hiện theo giây của clip gốc, nên dời clip thì vẫn che đúng.
+- `js/pro.js`: giao diện của các phần trên và file dự án `.khastudio`. Mặt nạ và số đo rung cất trong IndexedDB `files` với khoá `cut:<id clip>`, `move:<id clip>`.
+- Kiểm tra: `node tests/video.cjs thư-mục nguoi` và `bam`. Hình thử là người vẽ, nên job `nguoi` thay máy nhận người bằng phân loại theo màu.

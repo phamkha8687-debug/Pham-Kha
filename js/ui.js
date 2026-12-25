@@ -172,16 +172,16 @@ Studio.UI = (() => {
     const w = $('#wrap'), v = $('#view'), s = $('#sel'); let drag = null;
     function selection() {
       const t = o.sel(); s.hidden = !t || !o.shown(); if (s.hidden) return;
-      const k = w.clientWidth / v.width, b = (o.box || Text.box)(v.getContext('2d'), t, v.width, v.height);
+      const q = o.live?.(t) || t, k = w.clientWidth / v.width, b = (o.box || Text.box)(v.getContext('2d'), q, v.width, v.height);
       s.style.width = b.w * k + 12 + 'px'; s.style.height = b.h * k + 8 + 'px'; s.style.transformOrigin = `${-b.x * k + 6}px ${-b.y * k + 4}px`;
-      s.style.left = t.x * w.clientWidth + b.x * k - 6 + 'px'; s.style.top = t.y * w.clientHeight + b.y * k - 4 + 'px'; s.style.transform = `rotate(${t.rot}deg)`;
+      s.style.left = q.x * w.clientWidth + b.x * k - 6 + 'px'; s.style.top = q.y * w.clientHeight + b.y * k - 4 + 'px'; s.style.transform = `rotate(${t.rot}deg)`;
     }
     w.onpointerdown = e => {
       if (e.target.id === 'grip') return; const r = w.getBoundingClientRect(), own = o.free?.(e, r);
       if (own) drag = { own };
       else {
         const k = v.width / r.width, px = (e.clientX - r.left) * k, py = (e.clientY - r.top) * k, x = v.getContext('2d'), list = o.texts(); let hit = null;
-        for (let i = list.length - 1; i >= 0 && !hit; i--) { const t = list[i], a = -t.rot * Math.PI / 180, dx = px - t.x * v.width, dy = py - t.y * v.height, X = dx * Math.cos(a) - dy * Math.sin(a), Y = dx * Math.sin(a) + dy * Math.cos(a), b = (o.box || Text.box)(x, t, v.width, v.height), m = 10 * k; if (X > b.x - m && X < b.x + b.w + m && Y > b.y - m && Y < b.y + b.h + m) hit = t; }
+        for (let i = list.length - 1; i >= 0 && !hit; i--) { const own = list[i], t = o.live?.(own) || own, a = -t.rot * Math.PI / 180, dx = px - t.x * v.width, dy = py - t.y * v.height, X = dx * Math.cos(a) - dy * Math.sin(a), Y = dx * Math.sin(a) + dy * Math.cos(a), b = (o.box || Text.box)(x, t, v.width, v.height), m = 10 * k; if (X > b.x - m && X < b.x + b.w + m && Y > b.y - m && Y < b.y + b.h + m) hit = own; }
         if (!hit) { if (o.sel() && o.shown()) o.pick(null); return; }
         if (hit !== o.sel() || !o.shown()) o.pick(hit);
         drag = { t: hit, x: e.clientX, y: e.clientY, tx: hit.x, ty: hit.y, w: r.width, h: r.height, mates: hit.g ? (o.all || o.texts)().filter(q => q !== hit && q.g === hit.g).map(q => [q, q.x, q.y]) : [] };
@@ -189,7 +189,7 @@ Studio.UI = (() => {
       w.setPointerCapture(e.pointerId);
     };
     $('#grip').onpointerdown = e => {
-      e.stopPropagation(); const t = o.sel(), r = w.getBoundingClientRect(), cx = r.left + t.x * r.width, cy = r.top + t.y * r.height;
+      e.stopPropagation(); const t = o.sel(), q = o.live?.(t) || t, r = w.getBoundingClientRect(), cx = r.left + q.x * r.width, cy = r.top + q.y * r.height;
       drag = { t, grip: true, cx, cy, d: Math.hypot(e.clientX - cx, e.clientY - cy), a: Math.atan2(e.clientY - cy, e.clientX - cx), size: t.size, rot: t.rot }; w.setPointerCapture(e.pointerId);
     };
     w.onpointermove = e => {

@@ -17,7 +17,7 @@ Studio.Export = (() => {
     async function reader(o) {
       const m = media.get(o.c.m); if (!m) return { next: async () => null, close() {} };
       if (m.kind === 'photo') return { next: async () => [m.img, m.w, m.h], close() {} };
-      const times = []; for (let n = 0; n < N; n++) { const t = n / fps; if (Render.shown(L, t).includes(o)) times.push(Render.srcTime(o, t, m)); }
+      const times = []; for (let n = 0; n < N; n++) { const t = n / fps; if (Render.shown(L, t).includes(o)) times.push(Render.srcTime(o, t, m) + .001); }
       try {
         const v = await Studio.Media.open(m.file).getPrimaryVideoTrack(); if (!v || !await v.canDecode()) throw 0;
         const k = Math.min(1, o.ov && !o.c.full ? Math.max(W * o.c.size / 100 / m.w, .1) * 1.2 : Math.max(W / m.w, H / m.h) * Render.maxZoom(o.c)), first = await v.getFirstTimestamp?.() || 0;

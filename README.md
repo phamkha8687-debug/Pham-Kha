@@ -15,6 +15,8 @@ Web sửa ảnh và dựng video cá nhân: lấy màu từ video mẫu, hiệu 
 
 - **Mẫu:** lấy ánh sáng và màu từ video hoặc ảnh, chọn từng khung hình, giữ màu da, dò hiệu ứng quen thuộc trong mẫu.
 - **Chỉnh, Cắt:** 10 thanh chỉnh, 7 tỉ lệ khung, xoay, lật, nghiêng, phóng to.
+- **Tách nền:** tự tách người hoặc vật, nền trong suốt, mờ, màu, ảnh khác, viền quanh người, chữ nằm sau người, xuất PNG.
+- **Cọ, Chọn, Lớp, Mặt:** xoá vật thừa rồi lấp nền, đóng dấu, vá, làm sáng, tối, nét, mờ từng chỗ; chọn theo vùng, theo màu, theo người; nhiều lớp với hơn 12 kiểu hoà trộn; làm mịn da, sáng mắt, trắng răng, đánh son. Có đường cong và chỉnh phối cảnh.
 - **Hiệu ứng:** 53 hiệu ứng cho ảnh, 67 cho video, chia 8 nhóm, chồng nhiều lớp, đổi thứ tự.
 - **Chữ:** 71 font đủ dấu tiếng Việt chia nhóm, tải thêm font của bạn, 32 kiểu (chuyển màu, viền đôi, khối 3D, neon, rỗng ruột, nền từng dòng), tô màu nhấn từng từ, lưu kiểu riêng.
 - **Tiêu đề động (Video):** 29 mẫu cho vlog, điện ảnh, TikTok, YouTube, thể thao; 25 kiểu hiện ra, kể cả từng từ và từng chữ cái.
@@ -28,11 +30,16 @@ Web sửa ảnh và dựng video cá nhân: lấy màu từ video mẫu, hiệu 
 4. **Xuất video** ra MP4.
 
 **Công cụ thêm:**
+- **Tách người (tab Clip hoặc Chèn):** làm mờ, đổi màu, trắng đen hay thay nền sau lưng người, xoá hẳn nền của clip chèn, viền quanh người, làm mịn da. Chữ có nút **Nằm sau người**. Lần đầu tải thêm khoảng 10 MB, clip dài thì phải đợi.
+- **Bám theo vật:** chữ, hình chèn, vùng che đi theo vật bạn bấm vào.
+- **Che mặt, biển số (tab Chèn):** tự tìm và che mọi khuôn mặt, hoặc tự đặt vùng che. Luôn xem lại hết video trước khi đăng.
+- **Chống rung, tự cân màu, chép kiểu cho mọi clip** ở tab Clip.
+- **Tiện ích (cuối tab Tự dựng):** lưu ảnh bìa, khung canh chữ cho TikTok, lưu file dự án để mở ở máy khác.
 - **Chèn:** video nhỏ ở góc, cảnh minh hoạ, logo, xoá phông xanh.
 - **Clip:** tốc độ lên xuống, mốc chuyển động, đóng băng, tua ngược, 14 kiểu máy quay.
 - **Nhạc:** 20 bài có sẵn, khoảng 70 tiếng động, tải tiếng riêng, thu âm lời đọc, 12 kiểu đổi giọng.
 - **Hiệu ứng → Một đoạn:** hiệu ứng chỉ chạy vài giây, hoặc rải theo nhịp nhạc.
-- **Màu:** chỉnh từng dải màu, nhuộm vùng tối và sáng, mở file `.cube`.
+- **Màu:** chỉnh từng dải màu, đường cong, nhuộm vùng tối và sáng, mở file `.cube`.
 
 **Hỏi Claude:** nút trên đầu trang mở Claude với câu hỏi viết sẵn, gắn đúng repo này. Cần đăng nhập Claude và còn gói có Claude Code. Phần còn lại của web không cần.
 

@@ -57,7 +57,7 @@ label.check{display:flex;align-items:center;gap:10px;min-height:36px}input[type=
 dialog{margin:auto;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:22px;width:min(390px,92vw)}dialog::backdrop{background:#000a}
 dialog form{display:grid;gap:16px}dialog h2{font:600 24px 'Saira Condensed',sans-serif}dialog label{display:grid;gap:6px;color:var(--dim)}dialog select{color:var(--ink)}
 .acts{display:flex;gap:8px;justify-content:flex-end}
-#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:#1a1a1a;padding:11px 17px;border-radius:9px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:88vw;z-index:9}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:#1a1a1a;padding:11px 17px;border-radius:9px;opacity:0;pointer-events:none;transition:opacity .2s;width:max-content;max-width:88vw;z-index:9}
 #toast.show{opacity:1}
 @media(max-width:820px){
   main{flex-direction:column}#stage{flex:none;height:44dvh}
