@@ -36,7 +36,7 @@ Studio.Mimic = (() => {
       for (let i = 2; i < n - 2; i++) if (V[i] > .34 && !hard.some(k => Math.abs(k - i) <= at(.12))) { let top = true; for (let k = -at(.2); k <= at(.2) && top; k++) if (V[cl(i + k)] > V[i] || V[cl(i + k)] === V[i] && k < 0) top = false; if (top) cand.push({ i, hard: false, v: V[i] }); } }
 
     const a = pen(w, h), b = pen(w, h), m = pen(w, h), fill = (q, f) => { const d = q.x.createImageData(w, h); for (let i = 0, j = 0; i < f.length; i += 3, j += 4) { d.data[j] = f[i]; d.data[j + 1] = f[i + 1]; d.data[j + 2] = f[i + 2]; d.data[j + 3] = 255; } q.x.putImageData(d, 0, 0); };
-    const TR = Studio.transitions.filter(t => t.draw && !t.fx && !['flash', 'black', 'burn'].includes(t.id));
+    const TR = Studio.transitions.filter(t => t.draw && !t.glsl && !t.fx && !['flash', 'black', 'burn'].includes(t.id));
     /* Cả khung hình cùng dịch đi bao nhiêu trong ba khung quanh i. v = 0: không phải dịch */
     const seen = new Map(), R = 10, drift = i => {
       i = Math.max(2, Math.min(n - 2, i)); if (seen.has(i)) return seen.get(i); const A = F[i - 2], B = F[i + 1]; let best = [1e9, 0, 0], zero = 0;

@@ -41,7 +41,7 @@ Studio.Render = (() => {
     else {
       const [A, B] = act, ga = pad('ga', W, H), gb = pad('gb', W, H), mix = pad('mix', W, H), tr = Studio.findTransition(B.c.tr.id) || Studio.findTransition('fade'), p = clamp((t - B.start) / Math.max(.001, B.tr), 0, 1);
       ga.getContext('2d').drawImage(GL.render(one('a', A), recipe(P, media.get(A.c.m), A.c.effects), t), 0, 0); gb.getContext('2d').drawImage(GL.render(one('b', B), recipe(P, media.get(B.c.m), B.c.effects), t), 0, 0);
-      const y = mix.getContext('2d'); y.setTransform(1, 0, 0, 1, 0, 0); y.globalAlpha = 1; y.fillStyle = '#000'; y.fillRect(0, 0, W, H); tr.draw(y, ga, gb, p, W, H);
+      const y = mix.getContext('2d'); y.setTransform(1, 0, 0, 1, 0, 0); y.globalAlpha = 1; y.fillStyle = '#000'; y.fillRect(0, 0, W, H); Studio.drawTransition(tr, y, ga, gb, p, W, H);
       const fx = [...(tr.fx?.(p) || []), ...P.fx.effects]; x.drawImage(fx.length ? GL.render(mix, recipe(P, null, fx, true), t) : mix, 0, 0);
     }
     if (P.bars) { const h = Math.round(W > H ? (H - W / 2.35) / 2 : H * .09); if (h > 0) { x.fillStyle = '#000'; x.fillRect(0, 0, W, h); x.fillRect(0, H - h, W, h); } }

@@ -63,6 +63,18 @@ Studio.UI = (() => {
     p.append(h2('Thêm hiệu ứng'), g); thumbs(small, shots, recipe);
   }
 
+  /* Bảng chọn chuyển cảnh, ô mẫu tự chạy bằng chính hai cảnh ở chỗ nối. o: { get, set, a, b (hình hai cảnh), w, h } */
+  let trCat = '', trRun = 0;
+  function transitions(p, o) {
+    const cats = Studio.transitionCats, now = Studio.findTransition(o.get()); trCat ||= now?.cat || 'co'; const run = ++trRun;
+    const chips = el('div', { className: 'row chips' }); for (const [id, n] of cats) chips.append(btn(n, () => { trCat = id; hooks.panel(); $('#trs')?.scrollIntoView(); }, id === trCat ? 'on' : ''));
+    const g = el('div', { className: 'grid three' }), K = 112 / Math.max(o.w, o.h), w = Math.round(o.w * K), h = Math.round(o.h * K), fitTo = img => { const c = el('canvas', { width: w, height: h }), x = c.getContext('2d'), k = Math.max(w / img.width, h / img.height); x.drawImage(img, (w - img.width * k) / 2, (h - img.height * k) / 2, img.width * k, img.height * k); return c; }, A = fitTo(o.a), B = fitTo(o.b), tiles = [];
+    for (const t of Studio.transitions) { if (t.cat !== trCat) continue; const c = el('canvas', { width: w, height: h }), b = btn('', () => { o.set(t.id); hooks.commit(); hooks.panel(); $('#trs')?.scrollIntoView(); }, t.id === o.get() ? 'on' : ''); b.dataset.tr = t.id; b.append(c, t.name); g.append(b); tiles.push([c.getContext('2d'), t]); }
+    p.append(chips, g); let last = 0; const t0 = performance.now();
+    const step = n => { if (run !== trRun || !g.isConnected) return; if (n - last > 70 && !document.hidden) { last = n; tiles.forEach(([x, t], i) => { const k = ((n - t0) / 1000 + i * .13) % 2.2, d = Math.max(.6, (t.d || .4) * 1.3), q = Math.min(1, Math.max(0, (k - .5) / d)); if (x.q === q) return; x.q = q; try { q <= 0 ? x.drawImage(A, 0, 0) : q >= 1 ? x.drawImage(B, 0, 0) : Studio.drawTransition(t, x, A, B, q, w, h); if (t.fx && q > 0 && q < 1) x.drawImage(Studio.GL.render(x.canvas, { effects: t.fx(q) }, q), 0, 0); } catch (e) { console.error(e); } }); } requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  }
+
   /* Bộ chỉnh cho một dòng chữ */
   const STYLE = [...Object.keys(Text.plain), 'font', 'spacing', 'line', 'slant', 'caps', 'accColor'], full = Text.make({});
   const mine = v => { try { if (!v) { const l = JSON.parse(localStorage.getItem('kha-text-styles')); return Array.isArray(l) ? l.filter(q => q?.name && q.set) : []; } localStorage.setItem('kha-text-styles', JSON.stringify(v)); return true; } catch { if (v) toast('Trình duyệt không cho lưu.'); return v ? false : []; } };
@@ -201,5 +213,5 @@ Studio.UI = (() => {
   /* Phím Enter cho các nhãn chọn file */
   addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('label[tabindex]')) { e.preventDefault(); e.target.click(); } });
 
-  return { hooks, $, el, clone, clamp, ADJ, toast, btn, h2, hint, slider, color, filePick, choices, adjust, thumbs, stopThumbs, defaults, lookFx, effects, textControls, titles, emoji, textStage, presets, download };
+  return { hooks, $, el, clone, clamp, ADJ, toast, btn, h2, hint, slider, color, filePick, choices, adjust, thumbs, stopThumbs, defaults, lookFx, effects, transitions, textControls, titles, emoji, textStage, presets, download };
 })();

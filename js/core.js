@@ -74,7 +74,7 @@ Studio.GL = (() => {
     gl = canvas.getContext('webgl2', { preserveDrawingBuffer: true, antialias: false });
     if (!gl) throw new Error('Trình duyệt này không hỗ trợ WebGL2. Hãy cập nhật Chrome, Edge, Firefox hoặc Safari.');
     canvas.addEventListener('webglcontextlost', e => e.preventDefault());
-    canvas.addEventListener('webglcontextrestored', () => { progs.clear(); tw = th = 0; lutKey = null; setup(); Studio.onRestore?.(); });
+    canvas.addEventListener('webglcontextrestored', () => { progs.clear(); texA = texB = null; tw = th = 0; lutKey = null; setup(); Studio.onRestore?.(); });
     setup();
   }
   function setup() {
@@ -162,6 +162,31 @@ Studio.GL = (() => {
     });
     return canvas;
   }
+  /* Trộn hai cảnh theo một chuyển cảnh (xem js/transitions.js) */
+  const MIX = `
+  uniform sampler2D ta,tb; uniform float p_, shut_;
+  #define PI 3.14159265
+  #define asp (res.x/res.y)
+  vec2 mir(vec2 u){ return 1.-abs(mod(u,2.)-1.); }
+  vec3 a(vec2 u){ return texture(ta,clamp(u,0.,1.)).rgb; } vec3 b(vec2 u){ return texture(tb,clamp(u,0.,1.)).rgb; }
+  vec3 ma(vec2 u){ return texture(ta,mir(u)).rgb; } vec3 mb(vec2 u){ return texture(tb,mir(u)).rgb; }
+  float io(float p){ return p<.5?4.*p*p*p:1.-pow(-2.*p+2.,3.)/2.; } float bell(float p){ return sin(clamp(p,0.,1.)*PI); }
+  float inside(vec2 u){ return step(0.,u.x)*step(u.x,1.)*step(0.,u.y)*step(u.y,1.); }
+  vec2 cam(vec2 u, float s, float r, vec2 o){ vec2 d=(u-.5)*vec2(asp,1.); float c=cos(r), n=sin(r); d=mat2(c,-n,n,c)*d/s; return d/vec2(asp,1.)+.5+o; }
+  `;
+  let texA, texB;
+  function mix(A, B, def, p) {
+    if (!canvas) init(); const w = A.width, h = A.height; resize(w, h); if (!texA || !gl.isTexture(texA)) { texA = makeTex(gl.LINEAR); texB = makeTex(gl.LINEAR); }
+    const pr = program('tr:' + def.id, HEAD + MIX + def.glsl + `
+      void main(){ if(shut_<=0.){ outColor=vec4(clamp(tr(vUv,p_),0.,1.),1.); return; } vec3 s=vec3(0.); float j=hash(vUv*res)-.5, w=shut_*min(1.,min(p_,1.-p_)*6.);
+      for(int i=0;i<16;i++){ float q=p_+((float(i)+j)/15.-.5)*w; s+=tr(vUv,clamp(q,0.,1.)); } outColor=vec4(clamp(s/16.,0.,1.),1.); }`);
+    gl.bindVertexArray(vao); gl.viewport(0, 0, w, h); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    [[texA, A], [texB, B]].forEach(([t, c], i) => { gl.activeTexture(gl.TEXTURE2 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); });
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); if (!pr) return p < .5 ? A : B;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.useProgram(pr.p); const loc = n => n in pr.loc ? pr.loc[n] : (pr.loc[n] = gl.getUniformLocation(pr.p, n));
+    gl.uniform1i(loc('ta'), 2); gl.uniform1i(loc('tb'), 3); gl.uniform1f(loc('p_'), p); gl.uniform1f(loc('shut_'), def.shutter || 0); gl.uniform2f(loc('res'), w, h); gl.uniform1f(loc('px'), Math.min(w, h) / 1000); gl.uniform1f(loc('time'), p);
+    gl.drawArrays(gl.TRIANGLES, 0, 3); return canvas;
+  }
   const maxSide = () => { if (!canvas) init(); return gl.getParameter(gl.MAX_TEXTURE_SIZE); };
-  return { render, maxSide };
+  return { render, mix, maxSide };
 })();
