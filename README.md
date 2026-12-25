@@ -23,8 +23,10 @@ Web sửa ảnh và dựng video cá nhân: lấy màu từ video mẫu, hiệu 
 
 1. Bấm **Video**, chọn nhiều clip và ảnh cùng lúc.
 2. Chọn một kiểu (Vlog hằng ngày, Mở hộp, Tập luyện, Du lịch, Ăn uống, Điện ảnh, Băng cũ, Recap), bấm **Tự dựng**.
-3. Chỉnh lại nếu muốn: cắt, dời, đổi tốc độ, 13 kiểu chuyển cảnh, chữ chuyển động, phụ đề, nhạc, màu theo mẫu.
+3. Chỉnh lại nếu muốn: cắt, dời, đổi tốc độ, 18 kiểu chuyển cảnh, chữ chuyển động, phụ đề, nhạc, màu theo mẫu.
 4. **Xuất video** ra MP4.
+
+**Nhái video mẫu:** tab **Tự dựng → Chọn video mẫu**, đợi web xem xong rồi chọn clip và ảnh của bạn. Web đo từng chỗ cắt, chuyển cảnh, màu, hiệu ứng và nhạc của mẫu, rồi lắp clip của bạn vào đúng khuôn đó. Mẫu đã học được lưu lại để dùng lần sau. Web không đọc được chữ và font trong mẫu; hiệu ứng lạ thì thay bằng kiểu gần nhất hoặc cắt thẳng. Nhạc của mẫu thuộc về người khác, đăng lên có thể bị tắt tiếng.
 
 **Phụ đề tự động:** tab **Chữ → Tự nghe và viết phụ đề**. Web nghe tiếng Việt ngay trên máy, viết thành chữ, từ đang nói sáng lên. Lần đầu tải bộ nghe khoảng 80 MB. Tên riêng, tiếng Anh hoặc chỗ ồn có thể sai, sửa trong danh sách ngay bên dưới. Tải được file `.srt` để đăng YouTube.
 

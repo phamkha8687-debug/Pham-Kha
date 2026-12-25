@@ -6,7 +6,7 @@ const RATIOS = { '9:16': [9, 16], '16:9': [16, 9], '1:1': [1, 1], '4:5': [4, 5] 
 const blank = () => ({ v: 1, ratio: '9:16', clips: [], texts: [], sfx: [], autoSfx: true, voice: 100, pulse: 0, beat: null, bars: false, fade: true, music: { kind: null, id: null, vol: 55, from: 0, duck: true }, fx: { match: { ref: null, strength: 85, skin: 65 }, adjust: {}, effects: [] } });
 const auto = { tpl: 'vlog', title: null, end: null, target: 0, talk: true, sub: false };
 
-let P = blank(), L = Render.layout(P), tab = 'dung', cur = null, txt = null, t = 0, playing = false, pps = 60, busy = '', scope = 'all', refFrames = [], song = null;
+let P = blank(), L = Render.layout(P), tab = 'dung', cur = null, txt = null, t = 0, playing = false, pps = 60, busy = '', scope = 'all', refFrames = [], song = null, resumeBtn = null;
 let hist = [], redo = [], last = JSON.stringify(P); const media = new Map();
 const clipOf = id => P.clips.find(c => c.id === id), sel = () => clipOf(cur), txtSel = () => P.texts.find(x => x.id === txt), fmt = s => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
 
@@ -160,9 +160,11 @@ async function addFiles(files, saved) {
   busy = ''; $('#empty span').textContent = 'Chọn nhiều video và ảnh cùng lúc. Mọi thứ ở lại trên máy bạn.'; return got;
 }
 async function start(files) {
+  if (busy) return toast('Đợi việc đang chạy xong đã.');
   const first = !P.clips.length; if (first) await DB.clear('files').catch(() => {}); const got = await addFiles(files); if (!got.length) { panel(); return; }
   if (first) { const land = got.filter(m => m.w > m.h).length > got.length / 2; P.ratio = land ? '16:9' : '9:16'; auto.talk = got.some(m => Media.speech(m).length); }
   for (const m of got) P.clips.push(Auto.clip(m, 0, m.kind === 'photo' ? 3 : m.dur)); show(); commit(); if (first) { hist = []; tab = 'dung'; } panel(); draw();
+  if (first && style) return copyStyle();
   if (first) toast('Đã nạp xong. Chọn một kiểu rồi bấm Tự dựng.');
 }
 function show() { const on = P.clips.length > 0; $('#empty').hidden = on; for (const s of ['#wrap', '#time', '#tools']) $(s).hidden = !on; $('main').classList.toggle('none', !on); }
@@ -179,6 +181,41 @@ async function loadSong(file) {
 }
 function beatGrid() { if (!song) { P.beat = null; return; } const bpm = P.music.bpm || song.bpm, b = 60 / bpm; P.beat = { bpm, first: (((song.first - P.music.from) % b) + b) % b }; }
 async function setSong(kind, id, file) { pause(); P.music.kind = kind; P.music.id = id; P.music.from = 0; P.music.bpm = null; await loadSong(file); if (kind === 'file' && song) { P.music.from = song.first; beatGrid(); await keep('music:' + id, file); } commit(); panel(); }
+
+/* ---------- Nhái video mẫu ---------- */
+let style = null, styles = []; const mim = { music: true, voice: false };
+const stylesReady = DB.get('kv', 'styles').then(l => { styles = l || []; if (!P.clips.length && !busy) panel(); }).catch(() => {});
+const saveStyles = () => DB.put('kv', 'styles', styles).catch(() => toast('Máy không đủ chỗ để lưu mẫu. Bạn vẫn dùng được trong lần này.'));
+async function learn(f) {
+  if (!f) return; if (busy) return toast('Đợi việc đang chạy xong đã.'); pause(); stopAsk = false; busy = 'Đang mở video mẫu'; panel();
+  try {
+    const r = await Studio.Mimic.analyse(f, (n, p) => { busy = `${n}, ${Math.round(p * 100)}%`; const h = $('#busy'); if (h) h.textContent = busy; }, () => stopAsk); busy = ''; if (!r) { panel(); return toast('Đã dừng.'); }
+    await stylesReady; const { music, ...data } = r; style = { id: Auto.uid(), ...data, hasMusic: !!music }; styles.unshift(style); for (const old of styles.splice(20)) DB.del('kv', 'style:' + old.id).catch(() => {}); if (music) await DB.put('kv', 'style:' + style.id, music).catch(() => { style.hasMusic = false; }); saveStyles();
+    tab = 'dung'; panel(); $('#panel').scrollTop = 0; toast(P.clips.length ? 'Đã học xong mẫu. Bấm Dựng giống mẫu.' : 'Đã học xong mẫu. Giờ chọn clip và ảnh của bạn.');
+  } catch (e) { busy = ''; console.error(e); panel(); toast(e.message || 'Không đọc được video mẫu này.'); }
+}
+async function copyStyle() {
+  if (busy || !style) return; pause(); busy = 'Đang lắp clip của bạn vào mẫu…'; panel(); await new Promise(r => setTimeout(r, 30));
+  try {
+    const r = Studio.Mimic.plan(style, [...media.values()], { voice: mim.voice }), m = { kind: 'synth', id: null, vol: 55, from: 0, duck: true, bpm: null }; let file = null;
+    if (mim.music && style.hasMusic && (file = await DB.get('kv', 'style:' + style.id).catch(() => null))) { Object.assign(m, { kind: 'file', id: 'Nhạc của ' + style.name, vol: 100, duck: mim.voice }); await keep('music:' + m.id, file); }
+    else m.id = [...Synth.TRACKS].sort((a, b) => Math.abs(a.bpm - (style.bpm || 100)) - Math.abs(b.bpm - (style.bpm || 100)))[0].id;
+    P.music = m; await loadSong(file); P.clips = r.clips; P.texts = P.texts.filter(x => x.keep && !x.sub); P.sfx = []; P.ratio = style.ratio; P.bars = style.bars; P.fade = style.fade; P.pulse = 0; P.voice = 100; P.autoSfx = !file;
+    P.fx = { match: { ref: clone(style.ref), strength: 85, skin: 65 }, adjust: {}, effects: style.effects.filter(e => Studio.findEffect(e.id)).map(e => ({ id: e.id, params: defaults(Studio.findEffect(e.id), e.params) })) };
+    refFrames = []; cur = txt = null; t = 0; busy = ''; commit(); follow(); panel(); $('#panel').scrollTop = 0; draw(); toast(`Xong: ${P.clips.length} cảnh, ${fmt(L.T)}, đúng nhịp của mẫu.` + (r.unused ? ` Còn ${r.unused} clip chưa dùng.` : r.repeat ? ' Có clip lặp lại, thêm clip sẽ đẹp hơn.' : ''));
+  } catch (e) { busy = ''; console.error(e); panel(); toast('Không dựng được: ' + e.message); }
+}
+function mimicPanel(p) {
+  p.append(h2('Nhái video mẫu')); const box = el('div', { className: 'mim' });
+  if (style) {
+    const kinds = [...new Set(style.shots.map(q => q.tr))].filter(q => q !== 'none').map(q => Studio.findTransition(q)?.name.toLowerCase()).filter(Boolean), fx = style.effects.map(e => Studio.findEffect(e.id)?.name.toLowerCase()).filter(Boolean), n = style.shots.length;
+    box.append(el('b', { textContent: style.name }), el('img', { src: style.strip, alt: 'Các cảnh trong mẫu' }), hint(`${n} cảnh trong ${fmt(style.dur)}, mỗi cảnh khoảng ${(style.dur / n).toFixed(1)} giây. Chuyển cảnh: ${kinds.join(', ') || 'cắt thẳng'}.` + (style.bpm ? ` Nhạc ${Math.round(style.bpm)} nhịp mỗi phút.` : '') + (fx.length ? ` Hiệu ứng: ${fx.join(', ')}.` : '') + (style.cut ? ' Mẫu dài nên chỉ lấy 5 phút đầu.' : '')));
+    const ck = (text, k) => { const c = el('input', { type: 'checkbox', checked: mim[k] }); c.onchange = () => { mim[k] = c.checked; }; return el('label', { className: 'check' }, c, text); };
+    if (style.hasMusic) box.append(ck('Dùng luôn tiếng và nhạc của mẫu', 'music')); box.append(ck('Giữ tiếng trong clip của tôi', 'voice'));
+    box.append(P.clips.length ? btn('Dựng giống mẫu', copyStyle, 'main big') : filePick('Chọn clip và ảnh của tôi', 'video/*,image/*', start, 'btn main', true)); if (style.hasMusic) box.append(hint('Nhạc trong mẫu thuộc về người khác, đăng lên có thể bị tắt tiếng. Bỏ tích thì web dùng nhạc có sẵn gần nhịp nhất.')); p.append(box, filePick('Đổi video mẫu khác', 'video/*', learn));
+  } else p.append(hint('Đưa một video bạn thích vào. Web đo từng chỗ cắt, chuyển cảnh, màu và nhạc, rồi lắp clip của bạn vào y như vậy.'), filePick('Chọn video mẫu', 'video/*', learn, 'btn main'));
+  const old = styles.filter(q => q !== style); if (old.length) { p.append(h2('Mẫu đã học')); for (const q of old) p.append(el('div', { className: 'item' }, btn(`${q.name}  (${q.shots.length} cảnh)`, () => { style = q; panel(); $('#panel').scrollTop = 0; }), btn('Xoá', () => { styles = styles.filter(z => z !== q); DB.del('kv', 'style:' + q.id).catch(() => {}); saveStyles(); panel(); }))); }
+}
 
 /* ---------- Tự dựng ---------- */
 async function build() {
@@ -247,10 +284,10 @@ const PANELS = {
     for (const m of media.values()) { const s = m.thumbs[m.thumbs.length >> 1], c = el('canvas', { width: s.width, height: s.height, title: m.name }); c.getContext('2d').drawImage(s, 0, 0); md.append(c); }
     for (const x of Auto.TEMPLATES) g.append(el('button', { type: 'button', className: x.id === auto.tpl ? 'on' : '', onclick: () => { auto.tpl = x.id; auto.title = auto.end = null; panel(); } }, el('b', { textContent: x.name }), el('small', { textContent: x.about })));
     const tg = el('select'); for (const [v, n] of [[0, 'Tự chọn cho vừa'], [15, 'Khoảng 15 giây'], [30, 'Khoảng 30 giây'], [60, 'Khoảng 1 phút'], [180, 'Khoảng 3 phút']]) tg.append(el('option', { value: v, textContent: n, selected: v === auto.target })); tg.onchange = () => auto.target = +tg.value;
-    p.append(h2(`${media.size} clip và ảnh`), md, filePick('Thêm clip hoặc ảnh', 'video/*,image/*', start, 'btn', true), h2('Chọn kiểu'), g,
+    if (style) mimicPanel(p); p.append(h2(`${media.size} clip và ảnh`), md, filePick('Thêm clip hoặc ảnh', 'video/*,image/*', start, 'btn', true)); if (!style) mimicPanel(p); p.append(h2(style ? 'Hoặc dựng theo kiểu có sẵn' : 'Hoặc chọn kiểu có sẵn'), g,
       field('Chữ mở đầu', auto.title ?? tpl.title, v => auto.title = v, 'Để trống nếu không cần'), field('Chữ kết thúc', auto.end ?? tpl.end, v => auto.end = v, 'Để trống nếu không cần'), el('label', { className: 'field' }, el('span', { textContent: 'Độ dài' }), tg));
     const talk = el('input', { type: 'checkbox', checked: auto.talk }); talk.onchange = () => auto.talk = talk.checked; const sb = el('input', { type: 'checkbox', checked: auto.sub }); sb.onchange = () => auto.sub = sb.checked;
-    p.append(el('label', { className: 'check' }, talk, 'Giữ lời nói, tự cắt khoảng lặng'), el('label', { className: 'check' }, sb, 'Tự làm phụ đề tiếng Việt'), btn(P.texts.length || hist.length ? 'Tự dựng lại' : 'Tự dựng', build, 'main big'), hint('Web tự chọn đoạn nét và có chuyển động, cắt theo nhịp nhạc, thêm chuyển cảnh, màu và chữ. Dựng lại sẽ thay bản hiện tại, bấm hoàn tác để quay về. Muốn dùng nhạc của bạn thì chọn ở tab Nhạc trước.'),
+    p.append(el('label', { className: 'check' }, talk, 'Giữ lời nói, tự cắt khoảng lặng'), el('label', { className: 'check' }, sb, 'Tự làm phụ đề tiếng Việt'), btn(P.texts.length || hist.length ? 'Tự dựng lại' : 'Tự dựng', build, style ? '' : 'main big'), hint('Web tự chọn đoạn nét và có chuyển động, cắt theo nhịp nhạc, thêm chuyển cảnh, màu và chữ. Dựng lại sẽ thay bản hiện tại, bấm hoàn tác để quay về. Muốn dùng nhạc của bạn thì chọn ở tab Nhạc trước.'),
       h2('Khung hình'), choices(Object.keys(RATIOS).map(k => [k, k]), () => P.ratio, v => P.ratio = v), check('Viền đen kiểu phim', () => P.bars, v => P.bars = v), check('Kết thúc mờ dần', () => P.fade, v => P.fade = v), slider('Giật theo nhịp', () => P.pulse * 100, v => P.pulse = v / 100, { min: 0 }),
       btn('Bắt đầu dự án mới', function () { if (!this.dataset.sure) { this.dataset.sure = 1; this.textContent = 'Bấm lần nữa để xoá dự án này'; return; } pause(); DB.clear('files').catch(() => {}); DB.del('kv', 'project').catch(() => {}); clearTimeout(saveT); location.reload(); }));
   },
@@ -311,7 +348,7 @@ function pick(i) { P.fx.match.ref = Match.stats(Detect.trim(i < 0 ? refFrames : 
 async function sample(f) { if (!f) return; pause(); toast('Đang đọc mẫu…'); try { if (Media.isPhoto(f)) { const b = await createImageBitmap(f), c = Media.canvas(480, 480 * b.height / b.width); c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); refFrames = [c]; } else refFrames = await Match.frames(f, 11); pick(-1); panel(); } catch (e) { toast(e.message || 'Không mở được mẫu này.'); } }
 function panel() {
   UI.stopThumbs(); const p = $('#panel'), y = p.scrollTop, key = tab + (tab === 'chu' ? txt : ''), same = p.dataset.tab === key; p.dataset.tab = key; p.replaceChildren();
-  if (busy) p.append(el('p', { id: 'busy', className: 'hint', textContent: busy }), ...(/nghe/.test(busy) ? [btn('Dừng', () => { stopAsk = true; })] : [])); else if (!P.clips.length) p.append(hint('Chọn clip trước, rồi các công cụ sẽ hiện ở đây.')); else PANELS[tab](p);
+  if (busy) p.append(el('p', { id: 'busy', className: 'hint', textContent: busy }), ...(/nghe|khung hình/.test(busy) ? [btn('Dừng', () => { stopAsk = true; })] : [])); else if (!P.clips.length) { if (resumeBtn) p.append(resumeBtn); if (tab === 'dung') mimicPanel(p); else p.append(hint('Chọn clip trước, rồi các công cụ sẽ hiện ở đây.')); $('#empty strong').textContent = style ? 'Giờ chọn clip của bạn' : 'Chọn clip để bắt đầu'; } else PANELS[tab](p);
   p.scrollTop = same ? y : 0; for (const b of $('#tabs').children) b.setAttribute('aria-selected', b.dataset.t === tab); stageText.selection();
 }
 for (const [id, name] of TABS) { const b = btn(name, () => { tab = id; panel(); }); b.dataset.t = id; b.setAttribute('role', 'tab'); $('#tabs').append(b); }
@@ -347,7 +384,7 @@ async function resume() {
   const b = btn(`Mở lại dự án dở (${s.P.clips.length} cảnh)`, async () => {
     b.disabled = true; const files = []; for (const id of s.order) { const f = await DB.get('files', id); if (f) files.push({ id, file: f }); } await addFiles(files, true);
     P = { ...blank(), ...s.P }; P.clips = P.clips.filter(c => media.has(c.m)); if (!P.clips.length) { P = blank(); panel(); return toast('Clip của dự án cũ không còn trên máy.'); } await loadSong(); relayout(); sig = signature(); last = JSON.stringify(P); show(); timeline(); panel(); draw();
-  }, 'main'); $('#panel').prepend(b);
+  }, style ? '' : 'main'); resumeBtn = b; panel();
 }
 show(); icon(); panel(); resume();
 })();
