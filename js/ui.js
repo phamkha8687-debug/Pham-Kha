@@ -28,6 +28,14 @@ Studio.UI = (() => {
   }
   function adjust(p, a) { for (const [id, name, min = -100] of ADJ) p.append(slider(name, () => a()[id] || 0, v => a()[id] = v, { min })); }
 
+  /* Chỉnh từng dải màu và nhuộm vùng tối, sáng. f có hsl và tone */
+  const BANDS = [['Đỏ', '#e5392b'], ['Cam, da', '#e88a3c'], ['Vàng', '#e8c93c'], ['Lục', '#4cb04c'], ['Ngọc', '#3cb8b8'], ['Lam', '#3c78e0'], ['Tím', '#8a4ce0'], ['Hồng', '#e04cb0']]; let band = 1;
+  function grade(p, f) {
+    const row = el('div', { className: 'row chips bands' }), box = el('div', { className: 'stack' }), fill = () => { [...row.children].forEach((b, i) => b.classList.toggle('on', i === band)); const q = k => () => (f.hsl[band] || [0, 0, 0])[k], w = k => v => { f.hsl[band] ||= [0, 0, 0]; f.hsl[band][k] = v; }; box.replaceChildren(slider('Đổi sắc', q(0), w(0)), slider('Độ đậm', q(1), w(1)), slider('Độ sáng', q(2), w(2))); };
+    BANDS.forEach(([n, c], i) => { const b = btn('', () => { band = i; fill(); }); b.ariaLabel = b.title = n; b.append(el('i')); b.firstChild.style.background = c; row.append(b); }); fill(); p.append(h2('Chỉnh từng màu'), row, box);
+    const o = f.tone; p.append(h2('Nhuộm màu vùng tối, vùng sáng')); for (const [n, c, k] of [['Vùng tối', 'cs', 'ks'], ['Vùng giữa', 'cm', 'km'], ['Vùng sáng', 'ch', 'kh']]) p.append(color('Màu ' + n.toLowerCase(), () => o[c], v => o[c] = v), slider(n + ', độ đậm', () => o[k], v => o[k] = v, { min: 0 }));
+  }
+
   /* Ảnh nhỏ xem thử. list = [[canvas, phần công thức thay đổi]] */
   let thumbRun = 0; const stopThumbs = () => thumbRun++;
   function thumbs(small, list, recipe) {
@@ -43,7 +51,8 @@ Studio.UI = (() => {
   const again = () => { hooks.commit(); hooks.panel(); hooks.draw(); };
 
   /* Danh sách hiệu ứng đang dùng + lưới thêm hiệu ứng */
-  function effects(p, list, small, recipe, video) {
+  let fxCat = 'phim', fxRun = 0;
+  function effects(p, list, small, recipe, video, add) {
     if (list.length) p.append(h2('Đang dùng'));
     list.forEach((e, i) => {
       const def = Studio.findEffect(e.id); if (!def) return;
@@ -54,13 +63,15 @@ Studio.UI = (() => {
       if (!e.off) for (const q of def.params) box.append(q.type === 'color' ? color(q.name, () => e.params[q.id], v => e.params[q.id] = v) : slider(q.name, () => e.params[q.id], v => e.params[q.id] = v, q));
       p.append(box);
     });
-    const g = el('div', { className: 'grid' }), shots = [];
-    for (const def of Studio.effects) {
-      if (def.video && !video) continue;
-      const cv = el('canvas', { width: 90, height: 90 }), b = btn('', () => { list.push({ id: def.id, params: defaults(def) }); hooks.commit(); hooks.panel(); $('#panel').scrollTop = 0; hooks.draw(); }, list.some(e => e.id === def.id) ? 'on' : '');
-      b.append(cv, def.name); b.dataset.fx = def.id; g.append(b); shots.push([cv, { effects: [{ id: def.id, params: defaults(def) }] }]);
-    }
-    p.append(h2('Thêm hiệu ứng'), g); thumbs(small, shots, recipe);
+    const all = Studio.effects.filter(d => video || !d.video), chips = el('div', { className: 'row chips' }), g = el('div', { className: 'grid three fxs' });
+    const fill = () => { const run = ++fxRun, shots = [], moving = []; g.replaceChildren(); [...chips.children].forEach((b, i) => b.className = Studio.fxCats[i][0] === fxCat ? 'on' : '');
+      for (const def of all) { if (def.cat !== fxCat) continue;
+        const cv = el('canvas', { width: 90, height: 90 }), b = btn('', () => { if (add) return add(def); list.push({ id: def.id, params: defaults(def) }); hooks.commit(); hooks.panel(); $('#panel').scrollTop = 0; hooks.draw(); }, list.some(e => e.id === def.id) ? 'on' : ''), look = { effects: [{ id: def.id, params: defaults(def, def.demo) }] };
+        b.append(cv, def.name); b.dataset.fx = def.id; g.append(b); if (video && /\b(time|tick)\b/.test(def.glsl)) moving.push([cv, look]); shots.push([cv, look]); }
+      thumbs(small, shots, recipe); if (!moving.length || !small) return; let last = 0; const t0 = performance.now(); // hiệu ứng động thì ô mẫu cũng động
+      const step = n => { if (run !== fxRun || !g.isConnected) return; if (n - last > 90 && !document.hidden) { last = n; for (const [cv, l] of moving) { if (cv.width !== small.width) { cv.width = small.width; cv.height = small.height; } cv.getContext('2d').drawImage(GL.render(small, recipe(l), (n - t0) / 1000), 0, 0); } } requestAnimationFrame(step); }; requestAnimationFrame(step); };
+    for (const [id, n] of Studio.fxCats) if (all.some(d => d.cat === id)) chips.append(btn(n, () => { fxCat = id; fill(); })); fill();
+    p.append(h2('Thêm hiệu ứng'), chips, g);
   }
 
   /* Bảng chọn chuyển cảnh, ô mẫu tự chạy bằng chính hai cảnh ở chỗ nối. o: { get, set, a, b (hình hai cảnh), w, h } */
@@ -137,7 +148,7 @@ Studio.UI = (() => {
     const w = $('#wrap'), v = $('#view'), s = $('#sel'); let drag = null;
     function selection() {
       const t = o.sel(); s.hidden = !t || !o.shown(); if (s.hidden) return;
-      const k = w.clientWidth / v.width, b = Text.box(v.getContext('2d'), t, v.width, v.height);
+      const k = w.clientWidth / v.width, b = (o.box || Text.box)(v.getContext('2d'), t, v.width, v.height);
       s.style.width = b.w * k + 12 + 'px'; s.style.height = b.h * k + 8 + 'px'; s.style.transformOrigin = `${-b.x * k + 6}px ${-b.y * k + 4}px`;
       s.style.left = t.x * w.clientWidth + b.x * k - 6 + 'px'; s.style.top = t.y * w.clientHeight + b.y * k - 4 + 'px'; s.style.transform = `rotate(${t.rot}deg)`;
     }
@@ -146,7 +157,7 @@ Studio.UI = (() => {
       if (own) drag = { own };
       else {
         const k = v.width / r.width, px = (e.clientX - r.left) * k, py = (e.clientY - r.top) * k, x = v.getContext('2d'), list = o.texts(); let hit = null;
-        for (let i = list.length - 1; i >= 0 && !hit; i--) { const t = list[i], a = -t.rot * Math.PI / 180, dx = px - t.x * v.width, dy = py - t.y * v.height, X = dx * Math.cos(a) - dy * Math.sin(a), Y = dx * Math.sin(a) + dy * Math.cos(a), b = Text.box(x, t, v.width, v.height), m = 10 * k; if (X > b.x - m && X < b.x + b.w + m && Y > b.y - m && Y < b.y + b.h + m) hit = t; }
+        for (let i = list.length - 1; i >= 0 && !hit; i--) { const t = list[i], a = -t.rot * Math.PI / 180, dx = px - t.x * v.width, dy = py - t.y * v.height, X = dx * Math.cos(a) - dy * Math.sin(a), Y = dx * Math.sin(a) + dy * Math.cos(a), b = (o.box || Text.box)(x, t, v.width, v.height), m = 10 * k; if (X > b.x - m && X < b.x + b.w + m && Y > b.y - m && Y < b.y + b.h + m) hit = t; }
         if (!hit) { if (o.sel() && o.shown()) o.pick(null); return; }
         if (hit !== o.sel() || !o.shown()) o.pick(hit);
         drag = { t: hit, x: e.clientX, y: e.clientY, tx: hit.x, ty: hit.y, w: r.width, h: r.height, mates: hit.g ? (o.all || o.texts)().filter(q => q !== hit && q.g === hit.g).map(q => [q, q.x, q.y]) : [] };
@@ -160,7 +171,7 @@ Studio.UI = (() => {
     w.onpointermove = e => {
       if (!drag) return; const d = drag;
       if (d.own) d.own(e);
-      else if (d.grip) { d.t.size = clamp(d.size * Math.hypot(e.clientX - d.cx, e.clientY - d.cy) / Math.max(1, d.d), 2, 50); let a = d.rot + (Math.atan2(e.clientY - d.cy, e.clientX - d.cx) - d.a) * 180 / Math.PI; a = ((a + 540) % 360) - 180; d.t.rot = Math.abs(a) < 3 ? 0 : Math.round(a); }
+      else if (d.grip) { d.t.size = clamp(d.size * Math.hypot(e.clientX - d.cx, e.clientY - d.cy) / Math.max(1, d.d), 2, o.max?.(d.t) || 50); let a = d.rot + (Math.atan2(e.clientY - d.cy, e.clientX - d.cx) - d.a) * 180 / Math.PI; a = ((a + 540) % 360) - 180; d.t.rot = Math.abs(a) < 3 ? 0 : Math.round(a); }
       else { const snap = v => Math.abs(v - .5) < .012 ? .5 : clamp(v, 0, 1); d.t.x = snap(d.tx + (e.clientX - d.x) / d.w); d.t.y = snap(d.ty + (e.clientY - d.y) / d.h); for (const [q, x, y] of d.mates) { q.x = x + d.t.x - d.tx; q.y = y + d.t.y - d.ty; } }
       hooks.draw();
     };
@@ -213,5 +224,5 @@ Studio.UI = (() => {
   /* Phím Enter cho các nhãn chọn file */
   addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('label[tabindex]')) { e.preventDefault(); e.target.click(); } });
 
-  return { hooks, $, el, clone, clamp, ADJ, toast, btn, h2, hint, slider, color, filePick, choices, adjust, thumbs, stopThumbs, defaults, lookFx, effects, transitions, textControls, titles, emoji, textStage, presets, download };
+  return { hooks, $, el, clone, clamp, ADJ, toast, btn, h2, hint, slider, color, filePick, choices, adjust, grade, thumbs, stopThumbs, defaults, lookFx, effects, transitions, textControls, titles, emoji, textStage, presets, download };
 })();

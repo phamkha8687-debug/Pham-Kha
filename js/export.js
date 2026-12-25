@@ -17,10 +17,10 @@ Studio.Export = (() => {
     async function reader(o) {
       const m = media.get(o.c.m); if (!m) return { next: async () => null, close() {} };
       if (m.kind === 'photo') return { next: async () => [m.img, m.w, m.h], close() {} };
-      const times = []; for (let n = 0; n < N; n++) { const t = n / fps; if (Render.active(L, t).includes(o)) times.push(Render.srcTime(o, t, m)); }
+      const times = []; for (let n = 0; n < N; n++) { const t = n / fps; if (Render.shown(L, t).includes(o)) times.push(Render.srcTime(o, t, m)); }
       try {
         const v = await Studio.Media.open(m.file).getPrimaryVideoTrack(); if (!v || !await v.canDecode()) throw 0;
-        const k = Math.min(1, Math.max(W / m.w, H / m.h) * (1 + o.c.zoom / 50) * 1.15), first = await v.getFirstTimestamp?.() || 0;
+        const k = Math.min(1, o.ov && !o.c.full ? Math.max(W * o.c.size / 100 / m.w, .1) * 1.2 : Math.max(W / m.w, H / m.h) * Render.maxZoom(o.c)), first = await v.getFirstTimestamp?.() || 0;
         const it = new M.CanvasSink(v, { poolSize: 3, ...(k < 1 && { width: Math.round(m.w * k), height: Math.round(m.h * k), fit: 'fill' }) }).canvasesAtTimestamps(times.map(t => Math.max(first, t))); let last = null;
         return { async next() { const r = await it.next(); if (r.value) last = [r.value.canvas, m.w, m.h]; return last; }, close: () => it.return?.() };
       } catch (e) {
@@ -33,7 +33,7 @@ Studio.Export = (() => {
     try {
       await out.start(); const audioJob = as ? as.add(sound).then(() => as.close()) : null; audioJob?.catch(() => {}); const t0 = performance.now();
       for (let n = 0; n < N; n++) {
-        stop(); const t = n / fps, act = Render.active(L, t);
+        stop(); const t = n / fps, act = Render.shown(L, t);
         for (const [k, r] of readers) if (!act.some(o => o.c.id === k)) { r.close(); readers.delete(k); now.delete(k); }
         for (const o of act) { if (!readers.has(o.c.id)) readers.set(o.c.id, await reader(o)); now.set(o.c.id, await readers.get(o.c.id).next()); }
         Render.draw(P, L, t, canvas, W, H, media, o => now.get(o.c.id)); await vs.add(t, 1 / fps);
@@ -43,5 +43,16 @@ Studio.Export = (() => {
       return { blob: new Blob([out.target.buffer], { type: 'video/mp4' }), codec, audio: ac, seconds: L.T };
     } catch (e) { try { await out.cancel(); } catch { } throw e; } finally { for (const r of readers.values()) r.close(); lock?.release?.(); }
   }
-  return { run };
+  /* Tạo một file mới chạy ngược từ đoạn [a, b] của clip m */
+  async function reverse(m, a, b, onProgress) {
+    const M = MB(); if (!self.VideoEncoder) throw new Error('trình duyệt này chưa tạo được video.'); const inp = Studio.Media.open(m.file), v = await inp.getPrimaryVideoTrack(), au = await inp.getPrimaryAudioTrack(); if (!v || !await v.canDecode()) throw new Error('không giải mã được clip này.');
+    const fps = 30, k = Math.min(1, 1080 / Math.min(m.w, m.h)), W = Math.round(m.w * k / 2) * 2, H = Math.round(m.h * k / 2) * 2, bitrate = Math.round(W * H * 6 + 1e6), codec = await M.getFirstEncodableVideoCodec(['avc', 'hevc', 'vp9', 'av1'], { width: W, height: H, bitrate }); if (!codec) throw new Error('máy không mã hoá được cỡ này.');
+    const out = new M.Output({ format: new M.Mp4OutputFormat({ fastStart: 'in-memory' }), target: new M.BufferTarget() }), c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d', { alpha: false }), vs = new M.CanvasSource(c, { codec, bitrate, keyFrameInterval: 1 }); out.addVideoTrack(vs, { frameRate: fps });
+    let sound = null; if (au && await au.canDecode()) { const SR = 48000, oc = new OfflineAudioContext(2, Math.max(1, Math.ceil((b - a) * SR)), SR); for await (const { buffer, timestamp } of new M.AudioBufferSink(au).buffers(a, b)) { const s = oc.createBufferSource(); s.buffer = buffer; s.connect(oc.destination); s.start(Math.max(0, timestamp - a), Math.max(0, a - timestamp)); } sound = await oc.startRendering(); for (let q = 0; q < 2; q++) sound.getChannelData(q).reverse(); }
+    let as = null; if (sound) { if (!await M.canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: 48000, bitrate: 192000 })) MediabunnyAacEncoder.registerAacEncoder(); const ac = await M.getFirstEncodableAudioCodec(['aac', 'opus'], { numberOfChannels: 2, sampleRate: 48000 }); if (ac) { as = new M.AudioBufferSource({ codec: ac, bitrate: 192000 }); out.addAudioTrack(as); } }
+    await out.start(); const N = Math.max(1, Math.floor((b - a) * fps)), CH = 12, first = await v.getFirstTimestamp?.() || 0, sink = new M.CanvasSink(v, { width: W, height: H, fit: 'fill' }); let n = 0; const job = as ? as.add(sound).then(() => as.close()) : null; job?.catch(() => {});
+    for (let end = N; end > 0; end -= CH) { const s = Math.max(0, end - CH), times = []; for (let i = s; i < end; i++) times.push(Math.max(first, a + i / fps)); const got = []; for await (const r of sink.canvasesAtTimestamps(times)) got.push(r?.canvas || got[got.length - 1]); for (let i = got.length - 1; i >= 0; i--) { if (got[i]) x.drawImage(got[i], 0, 0, W, H); await vs.add(n / fps, 1 / fps); n++; } onProgress?.(n / N); await breathe(); }
+    vs.close(); await job; await out.finalize(); return new File([out.target.buffer], 'Tua ngược ' + m.name.replace(/\.[^.]+$/, '') + '.mp4', { type: 'video/mp4' });
+  }
+  return { run, reverse };
 })();

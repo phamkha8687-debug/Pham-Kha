@@ -19,7 +19,7 @@ Studio.Media = (() => {
       if (isPhoto(file)) {
         m.kind = 'photo'; let b; try { b = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch { throw new Error(`Không mở được ảnh "${m.name}". Ảnh HEIC cần đổi sang JPG.`); }
         const k = Math.min(1, 2560 / Math.max(b.width, b.height)); m.img = canvas(b.width * k, b.height * k); m.img.getContext('2d').drawImage(b, 0, 0, m.img.width, m.img.height); b.close();
-        m.w = m.img.width; m.h = m.img.height; m.dur = 30; m.gap = 30; const t = canvas(96 * m.w / m.h, 96); t.getContext('2d').drawImage(m.img, 0, 0, t.width, t.height); t.info = measure(t); t.move = 0; m.thumbs = [t]; m.stats = Studio.Match.stats([m.img]); return m;
+        m.alpha = /png|webp|gif/i.test(file.type || file.name); m.w = m.img.width; m.h = m.img.height; m.dur = 30; m.gap = 30; const t = canvas(96 * m.w / m.h, 96); t.getContext('2d').drawImage(m.img, 0, 0, t.width, t.height); t.info = measure(t); t.move = 0; m.thumbs = [t]; m.stats = Studio.Match.stats([m.img]); return m;
       }
       m.kind = 'video'; const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto';
       try {

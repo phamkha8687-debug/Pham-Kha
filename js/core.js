@@ -4,6 +4,14 @@ Studio.effect = def => Studio.effects.push(def);
 Studio.look = def => Studio.looks.push(def);
 Studio.findEffect = id => Studio.effects.find(e => e.id === id);
 
+/* Bảng màu .cube đã nạp: id -> {size, data RGBA}. */
+Studio.Cubes = new Map();
+Studio.readCube = text => {
+  let n = 0, lo = [0, 0, 0], hi = [1, 1, 1]; const v = []; for (const raw of text.split(/\r?\n/)) { const l = raw.trim(); if (!l || l[0] === '#') continue; const p = l.split(/\s+/); if (p[0] === 'LUT_3D_SIZE') n = +p[1]; else if (p[0] === 'DOMAIN_MIN') lo = p.slice(1, 4).map(Number); else if (p[0] === 'DOMAIN_MAX') hi = p.slice(1, 4).map(Number); else if (p[0] === 'LUT_1D_SIZE') throw new Error('File này là bảng màu 1D. Web chỉ đọc được bảng 3D.'); else if (/^[-+.\d]/.test(p[0]) && p.length >= 3) v.push(+p[0], +p[1], +p[2]); }
+  if (n < 2 || n > 65 || v.length !== n ** 3 * 3 || v.some(q => !isFinite(q))) throw new Error('File .cube này bị thiếu hoặc sai số liệu.'); if (lo.some(q => q) || hi.some(q => q !== 1)) throw new Error('File .cube này dùng dải màu đặc biệt, web chưa hỗ trợ.');
+  const d = new Float32Array(n ** 3 * 4); for (let i = 0; i < n ** 3; i++) { d[i * 4] = v[i * 3]; d[i * 4 + 1] = v[i * 3 + 1]; d[i * 4 + 2] = v[i * 3 + 2]; d[i * 4 + 3] = 1; } return { size: n, data: d };
+};
+
 Studio.GL = (() => {
   const VERT = `#version 300 es
   in vec2 p; out vec2 vUv; void main(){ vUv = p*.5+.5; gl_Position = vec4(p,0.,1.); }`;
@@ -64,6 +72,31 @@ Studio.GL = (() => {
     o.x=mix(L,.16+L*.8,fade);
     outColor=vec4(fromLab(o),1.); }`;
 
+  /* Chỉnh riêng từng dải màu: 8 dải, mỗi dải [đổi sắc, độ đậm, độ sáng] từ -1 đến 1 */
+  const HSL = HEAD + `
+  uniform vec3 band[8];
+  vec3 toHsl(vec3 c){ float a=max(c.r,max(c.g,c.b)), b=min(c.r,min(c.g,c.b)), d=a-b, l=(a+b)*.5, h=0.; if(d>1e-5){ if(a==c.r) h=mod((c.g-c.b)/d,6.); else if(a==c.g) h=(c.b-c.r)/d+2.; else h=(c.r-c.g)/d+4.; } return vec3(h/6., d<1e-5?0.:d/(1.-abs(2.*l-1.)+1e-5), l); }
+  vec3 toRgb(vec3 h){ vec3 k=clamp(abs(mod(h.x*6.+vec3(0.,4.,2.),6.)-3.)-1.,0.,1.); return h.z+h.y*(k-.5)*(1.-abs(2.*h.z-1.)); }
+  void main(){ vec3 c=src(vUv), h=toHsl(c); float ce[8]=float[8](0.,.083,.166,.333,.5,.625,.764,.889); vec3 s=vec3(0.); float w=0.;
+    for(int i=0;i<8;i++){ float d=abs(h.x-ce[i]); d=min(d,1.-d); float g=exp(-pow(d/.055,2.)); s+=band[i]*g; w+=g; } s*=1./max(w,.35)*smoothstep(.04,.2,h.y);
+    h.x=fract(h.x+s.x*.09+1.); h.y=clamp(h.y*(1.+s.y),0.,1.); h.z=clamp(h.z+s.z*.28*(1.-abs(2.*h.z-1.))*(.3+h.y),0.,1.); outColor=vec4(clamp(toRgb(h),0.,1.),1.); }`;
+  /* Nhuộm màu riêng cho vùng tối, vùng giữa, vùng sáng */
+  const TONE = HEAD + `
+  uniform vec3 cs,cm,ch; uniform float ks,km,kh;
+  void main(){ vec3 c=src(vUv); float l=luma(c), a=(1.-smoothstep(0.,.5,l))*ks, d=smoothstep(.5,1.,l)*kh, m=(1.-abs(2.*l-1.))*km;
+    c+=(cs-luma(cs))*a*.55+(cm-luma(cm))*m*.45+(ch-luma(ch))*d*.55; outColor=vec4(clamp(c,0.,1.),1.); }`;
+  /* Bảng màu .cube */
+  const CUBE = HEAD + `
+  uniform highp sampler3D cube; uniform float k_, n_;
+  void main(){ vec3 c=src(vUv), q=clamp(c,0.,1.)*(n_-1.)/n_+.5/n_; outColor=vec4(clamp(mix(c,texture(cube,q).rgb,k_),0.,1.),1.); }`;
+  /* Xoá phông một màu, khử ám màu ở viền. Ra màu đã nhân độ trong. */
+  const KEY = HEAD + `
+  uniform vec3 kc; uniform float tol,sof,spill;
+  vec2 cc(vec3 c){ return vec2(-.168736*c.r-.331264*c.g+.5*c.b,.5*c.r-.418688*c.g-.081312*c.b); }
+  void main(){ vec4 t=texture(tex,vUv); vec3 c=t.a>0.?t.rgb:vec3(0.); float d=0.; vec2 o=1./res, k=cc(kc); for(int x=-1;x<=1;x++) for(int y=-1;y<=1;y++) d+=distance(cc(texture(tex,clamp(vUv+vec2(x,y)*o,0.,1.)).rgb),k); d/=9.;
+    float a=smoothstep(tol*.45,tol*.45+.01+sof*.3,d)*t.a; float g=max(kc.g,kc.b)==kc.g?c.g:c.b, m=max(kc.g,kc.b)==kc.g?max(c.r,c.b):max(c.r,c.g); float over=max(0.,g-m)*spill; if(max(kc.g,kc.b)==kc.g) c.g-=over; else c.b-=over; c+=over*.35;
+    outColor=vec4(c*a,a); }`;
+
   const COPY = HEAD + `void main(){ outColor=vec4(src(vUv),1.); }`;
 
   let canvas, gl, vao, input, lutTex, lutKey, targets = [], tw = 0, th = 0;
@@ -74,7 +107,7 @@ Studio.GL = (() => {
     gl = canvas.getContext('webgl2', { preserveDrawingBuffer: true, antialias: false });
     if (!gl) throw new Error('Trình duyệt này không hỗ trợ WebGL2. Hãy cập nhật Chrome, Edge, Firefox hoặc Safari.');
     canvas.addEventListener('webglcontextlost', e => e.preventDefault());
-    canvas.addEventListener('webglcontextrestored', () => { progs.clear(); texA = texB = null; tw = th = 0; lutKey = null; setup(); Studio.onRestore?.(); });
+    canvas.addEventListener('webglcontextrestored', () => { progs.clear(); texA = texB = cubeTex = cubeId = null; tw = th = 0; lutKey = null; setup(); Studio.onRestore?.(); });
     setup();
   }
   function setup() {
@@ -135,6 +168,9 @@ Studio.GL = (() => {
     const passes = [], m = recipe.match, a = recipe.adjust;
     if (m && m.lut && m.strength > 0) passes.push(['#match', MATCH, { strength: m.strength, skin: m.skin }]);
     if (a && Object.values(a).some(v => v)) passes.push(['#adjust', ADJUST, a]);
+    if (recipe.hsl && Object.values(recipe.hsl).some(q => q.some(v => v))) passes.push(['#hsl', HSL, { band: new Float32Array([0, 1, 2, 3, 4, 5, 6, 7].flatMap(i => (recipe.hsl[i] || [0, 0, 0]).map(v => v / 100))) }]);
+    { const o = recipe.tone; if (o && (o.ks || o.km || o.kh)) passes.push(['#tone', TONE, { cs: hex(o.cs), cm: hex(o.cm), ch: hex(o.ch), ks: o.ks / 100, km: o.km / 100, kh: o.kh / 100 }]); }
+    { const q = recipe.cube, d = q && Studio.Cubes.get(q.id); if (d && q.k) { if (cubeId !== q.id) { cubeTex ||= gl.createTexture(); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_3D, cubeTex); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_3D, k, v); gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA16F, d.size, d.size, d.size, 0, gl.RGBA, gl.FLOAT, d.data); cubeId = q.id; } passes.push(['#cube', CUBE, { k_: q.k / 100, n_: d.size }]); } }
     for (const e of recipe.effects || []) {
       const def = Studio.findEffect(e.id); if (!def || e.off) continue;
       const u = {}; for (const p of def.params) u['p_' + p.id] = p.type === 'color' ? hex(e.params[p.id]) : e.params[p.id];
@@ -157,7 +193,8 @@ Studio.GL = (() => {
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, from);
       gl.uniform1i(loc('tex'), 0); gl.uniform1i(loc('lut'), 1);
       gl.uniform2f(loc('res'), w, h); gl.uniform1f(loc('px'), Math.min(w, h) / 1000); gl.uniform1f(loc('time'), time);
-      for (const k in u) Array.isArray(u[k]) ? gl.uniform3fv(loc(k), u[k]) : gl.uniform1f(loc(k), u[k]);
+      if (loc('cube')) { gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_3D, cubeTex); gl.uniform1i(loc('cube'), 4); gl.activeTexture(gl.TEXTURE0); }
+      for (const k in u) Array.isArray(u[k]) || u[k] instanceof Float32Array ? gl.uniform3fv(loc(k), u[k]) : gl.uniform1f(loc(k), u[k]);
       gl.drawArrays(gl.TRIANGLES, 0, 3); from = t.tex;
     });
     return canvas;
@@ -174,7 +211,7 @@ Studio.GL = (() => {
   float inside(vec2 u){ return step(0.,u.x)*step(u.x,1.)*step(0.,u.y)*step(u.y,1.); }
   vec2 cam(vec2 u, float s, float r, vec2 o){ vec2 d=(u-.5)*vec2(asp,1.); float c=cos(r), n=sin(r); d=mat2(c,-n,n,c)*d/s; return d/vec2(asp,1.)+.5+o; }
   `;
-  let texA, texB;
+  let texA, texB, cubeTex = null, cubeId = null;
   function mix(A, B, def, p) {
     if (!canvas) init(); const w = A.width, h = A.height; resize(w, h); if (!texA || !gl.isTexture(texA)) { texA = makeTex(gl.LINEAR); texB = makeTex(gl.LINEAR); }
     const pr = program('tr:' + def.id, HEAD + MIX + def.glsl + `
@@ -187,6 +224,14 @@ Studio.GL = (() => {
     gl.uniform1i(loc('ta'), 2); gl.uniform1i(loc('tb'), 3); gl.uniform1f(loc('p_'), p); gl.uniform1f(loc('shut_'), def.shutter || 0); gl.uniform2f(loc('res'), w, h); gl.uniform1f(loc('px'), Math.min(w, h) / 1000); gl.uniform1f(loc('time'), p);
     gl.drawArrays(gl.TRIANGLES, 0, 3); return canvas;
   }
+  /* Xoá phông: trả về canvas có vùng trong suốt. o: {color, tol, soft, spill} (0..100) */
+  function key(img, o) {
+    if (!canvas) init(); const w = img.width, h = img.height; resize(w, h); const pr = program('#key', KEY); if (!pr) return img;
+    gl.bindVertexArray(vao); gl.viewport(0, 0, w, h); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, input); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.useProgram(pr.p); const loc = n => n in pr.loc ? pr.loc[n] : (pr.loc[n] = gl.getUniformLocation(pr.p, n));
+    gl.uniform1i(loc('tex'), 0); gl.uniform2f(loc('res'), w, h); gl.uniform1f(loc('px'), Math.min(w, h) / 1000); gl.uniform1f(loc('time'), 0); gl.uniform3fv(loc('kc'), hex(o.color)); gl.uniform1f(loc('tol'), o.tol / 100); gl.uniform1f(loc('sof'), o.soft / 100); gl.uniform1f(loc('spill'), o.spill / 100);
+    gl.drawArrays(gl.TRIANGLES, 0, 3); return canvas;
+  }
   const maxSide = () => { if (!canvas) init(); return gl.getParameter(gl.MAX_TEXTURE_SIZE); };
-  return { render, mix, maxSide };
+  return { render, mix, key, maxSide };
 })();

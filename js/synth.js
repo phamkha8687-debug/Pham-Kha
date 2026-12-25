@@ -17,7 +17,9 @@ Studio.Synth = (() => {
     const filt = (type, f, q, out) => { const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; b.connect(out); return b; };
     const osc = (type, f, t, len, out) => { const o = c.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t); o.connect(out); o.start(t); o.stop(t + len); return o; };
     const nz = (t, len, out) => { const n = c.createBufferSource(); n.buffer = noise; n.loop = true; n.connect(out); n.start(t, t * 1.37 % 1.9); n.stop(t + len); return n; };
-    return { c, env, filt, osc, nz };
+    /* Vang: trả về cổng vào, trộn sẵn tiếng gốc và tiếng vang ra out */
+    const rev = (len, mix, out) => { const n = Math.ceil(len * SR), b = c.createBuffer(2, n, SR); for (let q = 0; q < 2; q++) { const h = b.getChannelData(q); for (let i = 0; i < n; i++) h[i] = d[(i * (q + 1) + 977 * q) % d.length] * (1 - i / n) ** 2.6; } const v = c.createConvolver(), g = c.createGain(), into = c.createGain(); v.buffer = b; g.gain.value = mix; into.connect(out); into.connect(v); v.connect(g); g.connect(out); return into; };
+    return { c, env, filt, osc, nz, rev };
   }
   const D = { // trống
     kick(r, t, out, v = .9, f = 48) { const o = r.osc('sine', f * 3.2, t, .4, r.env(t, .002, v, .3, out)); o.frequency.exponentialRampToValueAtTime(f, t + .07); },
@@ -57,8 +59,11 @@ Studio.Synth = (() => {
     cache.set(id, job); return job;
   }
 
+  const makers = {}, level = b => { let m = .001; for (let q = 0; q < b.numberOfChannels; q++) for (const v of b.getChannelData(q)) m = Math.max(m, Math.abs(v)); const k = .85 / m; for (let q = 0; q < b.numberOfChannels; q++) { const d = b.getChannelData(q); for (let i = 0; i < d.length; i++) d[i] *= k; } return b; };
   function sfx(id) {
     const key = 'sfx-' + id; if (cache.has(key)) return cache.get(key);
+    if (id.startsWith('f:')) { const job = Promise.resolve(Studio.soundFile?.(id)); cache.set(key, job); job.catch(() => cache.delete(key)); return job; } // tiếng người dùng tải lên hoặc thu âm
+    const mk = makers[id]; if (mk) { const r = rig(mk.len), lim = r.c.createDynamicsCompressor(); lim.threshold.value = -4; lim.ratio.value = 12; lim.attack.value = .001; lim.release.value = .08; lim.connect(r.c.destination); mk.make(r, lim); const job = r.c.startRendering().then(level); cache.set(key, job); return job; }
     const r = rig(1.6), o = r.c.destination, sweep = (a, b, c, len, v) => { const g = r.c.createGain(); g.gain.setValueAtTime(.001, 0); g.gain.exponentialRampToValueAtTime(v, len * .45); g.gain.exponentialRampToValueAtTime(.001, len); g.connect(o); const f = r.filt('bandpass', a, 1.2, g); f.frequency.setValueAtTime(a, 0); f.frequency.exponentialRampToValueAtTime(b, len * .5); f.frequency.exponentialRampToValueAtTime(c, len); r.nz(0, len, f); };
     if (id === 'whoosh') sweep(300, 2600, 500, .5, 1.4); if (id === 'swish') sweep(1200, 5200, 2000, .32, .8);
     if (id === 'pop') r.osc('sine', 340, 0, .2, r.env(0, .002, .8, .1, o)).frequency.exponentialRampToValueAtTime(980, .06);
@@ -71,5 +76,5 @@ Studio.Synth = (() => {
     if (id === 'laugh') for (let i = 0; i < 4; i++) D.clap(r, i * .11, o, .6);
     const job = r.c.startRendering(); cache.set(key, job); return job;
   }
-  return { TRACKS, SFX, music, sfx };
+  return { TRACKS, SFX, music, sfx, makers, D, rig, cache, SR, level };
 })();
