@@ -56,15 +56,19 @@ Studio.Text = (() => {
     const m = layout(ctx, t, W, H), { fs } = m;
     ctx.save(); ctx.translate(t.x * W, t.y * H); ctx.rotate(t.rot * Math.PI / 180); ctx.globalAlpha = t.opacity / 100;
     ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.lineJoin = 'round';
-    if (t.bg) {
+    if (t.bg && t.show !== 0) {
       const p = fs * .32, b = m.box, w = b.w + p * 2, h = b.h + p; ctx.fillStyle = rgba(t.bgColor, t.bg / 100);
       ctx.beginPath(); const r = Math.min(w, h) / 2 * t.bgRound / 100;
       ctx.roundRect ? ctx.roundRect(b.x - p, b.y - p / 2, w, h, r) : ctx.rect(b.x - p, b.y - p / 2, w, h); ctx.fill();
     }
-    const each = op => { for (const l of m.lines) {
+    let left = t.show == null ? Infinity : Math.round(t.show * m.lines.reduce((n, l) => n + l.gl.length, 0)); const quota = left;
+    const each = op => { left = quota; for (const l of m.lines) {
+      if (!m.R && left < l.gl.length) { const n = left; left = 0; if (n) { const s = l.gl.slice(0, n).map(g => g.c).join(''); if (m.sp) l.gl.slice(0, n).forEach(g => op(g.c, l.x + g.x, l.y)); else op(s, l.x, l.y); } continue; }
+      if (!m.R) left -= l.gl.length;
       if (!m.R && !m.sp) { op(l.s, l.x, l.y); continue; }
       for (const g of l.gl) {
         if (!m.R) { op(g.c, l.x + g.x, l.y); continue; }
+        if (left-- <= 0) return;
         ctx.save(); ctx.translate(g.cx, g.cy); ctx.rotate(g.th); op(g.c, -g.w / 2, 0); ctx.restore();
       } } };
     const fill = () => each((s, x, y) => ctx.fillText(s, x, y)), stroke = () => each((s, x, y) => ctx.strokeText(s, x, y));

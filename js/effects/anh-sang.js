@@ -14,7 +14,7 @@ Studio.effect({ id: 'lightleak', name: 'Rò sáng', params: [
   { id: 'amount', name: 'Độ mạnh', min: 0, max: 1, def: .6 }, { id: 'angle', name: 'Hướng', min: 0, max: 360, step: 1, def: 25 }, { id: 'size', name: 'Độ rộng', min: .1, max: 1, def: .45 },
   { id: 'c1', name: 'Màu 1', type: 'color', def: '#ff5a1f' }, { id: 'c2', name: 'Màu 2', type: 'color', def: '#ffd27a' }],
   glsl: `vec3 fx(vec2 uv){ vec3 c=src(uv); float a=radians(p_angle); vec2 d=vec2(cos(a),sin(a));
-    float t=dot(uv-.5,d)/(abs(d.x)+abs(d.y))+.5; t+=(noise(uv*2.3+p_angle)-.5)*.35;
+    float t=dot(uv-.5,d)/(abs(d.x)+abs(d.y))+.5; t+=(noise(uv*2.3+p_angle+time*.35)-.5)*.35+.07*sin(time*1.1);
     float k=smoothstep(1.-p_size,1.05,t); vec3 l=mix(p_c1,p_c2,smoothstep(.45,1.,k))*k*p_amount*1.2;
     return 1.-(1.-c)*(1.-clamp(l,0.,1.)); }` });
 

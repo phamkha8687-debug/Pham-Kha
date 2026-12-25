@@ -29,7 +29,14 @@ Có sẵn: `src(uv)`, `luma(c)`, `hash(p)`, `noise(p)`, `blurAt(uv, r)`, `res`, 
 Phiếu là một ảnh gồm các khung hình, mốc giây và số đo. Xem phiếu, viết hiệu ứng còn thiếu trong `js/effects/`, thêm một `Studio.look` vào `js/looks.js` (kiểu chữ mới thì thêm vào `styles` trong `js/text.js`). Muốn bộ phối mang màu của mẫu thì cắt khung hình từ phiếu, chạy `Studio.Match.stats([...])` rồi đặt vào `match`. Kiểm tra xong thì commit và đẩy lên `main`.
 
 ## Kiểm tra
-`node tests/smoke.cjs [thư-mục-ảnh-chụp]` (cần `playwright` và `ffmpeg`), rồi xem ảnh chụp bằng mắt.
+`node tests/smoke.cjs [thư-mục-ảnh-chụp]` cho trang Ảnh, `node tests/video.cjs [thư-mục-ảnh-chụp]` cho trang Video (cần `playwright` và `ffmpeg`), rồi xem ảnh chụp bằng mắt.
 
-## Kế hoạch
-Chặng 2: dựng video (timeline, cắt ghép, chuyển cảnh, nhạc, xuất MP4), dùng lại bộ hiệu ứng này.
+## Trang Video (`video.html`)
+- `js/ui.js`: thanh kéo, danh sách hiệu ứng, bộ chỉnh chữ, preset. Dùng chung cho hai trang, sửa ở đây thì kiểm tra cả hai.
+- `js/media.js`: đọc clip, chấm độ nét và độ động, tìm chỗ có tiếng nói, tìm nhịp nhạc. `js/auto.js`: tự dựng, `TEMPLATES` là các kiểu dựng.
+- `js/render.js`: dựng một khung hình tại giây `t` và trộn tiếng. Xem trước lẫn xuất file đều đi qua `Render.draw`, nên chỉ sửa một chỗ.
+- `js/motion.js`: chuyển cảnh (`Studio.transition({ id, name, d, sfx, draw(x, A, B, p, W, H) })`) và chuyển động chữ. `js/synth.js`: nhạc và tiếng động tự tạo. `js/export.js`: xuất MP4.
+- `js/video.js`: giao diện, dòng thời gian, phát thử, tự lưu dự án vào IndexedDB.
+- Hiệu ứng động: trong GLSL dùng `time` (giây) hoặc `tick(fps)`. Ở `time = 0` phải giống ảnh tĩnh. Chỉ có nghĩa khi chuyển động thì thêm `video: true`.
+- Không đổi `id` của chuyển cảnh, mẫu dựng, nhạc, tiếng động đã có.
+- `vendor/` là thư viện ngoài, giữ nguyên bản gốc.

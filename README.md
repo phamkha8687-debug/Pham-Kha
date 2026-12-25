@@ -1,6 +1,6 @@
 # Kha Studio
 
-Web sửa ảnh cá nhân: lấy màu từ video mẫu, hiệu ứng, chữ tiếng Việt, preset. Chạy hoàn toàn trong trình duyệt, không cần máy chủ, API key hay cài đặt. Ảnh và video không rời khỏi máy.
+Web sửa ảnh và dựng video cá nhân: lấy màu từ video mẫu, hiệu ứng, chữ tiếng Việt, nhạc, xuất MP4. Chạy hoàn toàn trong trình duyệt, không cần máy chủ, API key hay cài đặt. Ảnh và video không rời khỏi máy.
 
 ## Mở web
 
@@ -15,11 +15,18 @@ Web sửa ảnh cá nhân: lấy màu từ video mẫu, hiệu ứng, chữ ti�
 
 - **Mẫu:** lấy ánh sáng và màu từ video hoặc ảnh, chọn từng khung hình, giữ màu da, dò hiệu ứng quen thuộc trong mẫu.
 - **Chỉnh, Cắt:** 10 thanh chỉnh, 7 tỉ lệ khung, xoay, lật, nghiêng, phóng to.
-- **Hiệu ứng:** 18 hiệu ứng, chồng nhiều lớp, đổi thứ tự.
+- **Hiệu ứng:** 19 hiệu ứng cho ảnh, 23 cho video, chồng nhiều lớp, đổi thứ tự.
 - **Chữ:** 24 font có dấu tiếng Việt, 10 kiểu, viền, bóng, neon, nền, chữ cong.
 - **Preset:** 8 bộ phối sẵn, lưu công thức riêng, sao lưu ra file.
 
-Dựng video (cắt ghép, nhạc, xuất MP4) là chặng tiếp theo, chưa có.
+## Dựng video
+
+1. Bấm **Video**, chọn nhiều clip và ảnh cùng lúc.
+2. Chọn một kiểu (Vlog hằng ngày, Mở hộp, Tập luyện, Du lịch, Ăn uống, Điện ảnh, Băng cũ, Recap), bấm **Tự dựng**.
+3. Chỉnh lại nếu muốn: cắt, dời, đổi tốc độ, 13 kiểu chuyển cảnh, chữ chuyển động, phụ đề, nhạc, màu theo mẫu.
+4. **Xuất video** ra MP4.
+
+Muốn cắt theo nhạc của bạn thì chọn nhạc ở tab **Nhạc** trước rồi mới bấm Tự dựng. Nên dùng Chrome hoặc Edge bản mới. Dự án tự lưu trong trình duyệt để mở lại sau. Nhạc và tiếng động có sẵn do web tự tạo.
 
 ## Thêm hiệu ứng cùng Claude
 
@@ -31,4 +38,4 @@ Dựng video (cắt ghép, nhạc, xuất MP4) là chặng tiếp theo, chưa c�
 
 Mỗi hiệu ứng là một lệnh `Studio.effect({...})` trong `js/effects/`. Xem [CLAUDE.md](CLAUDE.md) để biết cách viết.
 
-Font lấy từ Fontsource, giấy phép trong `fonts/licenses/`.
+Font lấy từ Fontsource, giấy phép trong `fonts/licenses/`. Thư viện xuất video nằm trong `vendor/`, có ghi giấy phép.

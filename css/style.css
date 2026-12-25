@@ -68,3 +68,5 @@ dialog form{display:grid;gap:16px}dialog h2{font:600 24px 'Saira Condensed',sans
 }
 @media(max-width:480px){header{flex-wrap:wrap}.tools{width:100%}.tools .txt,.tools .main{flex:1;white-space:nowrap}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.mode{display:flex;background:var(--pit);border-radius:8px;padding:3px;margin-right:auto}
+.mode a{padding:6px 14px;border-radius:6px;color:var(--dim);text-decoration:none;cursor:pointer}.mode a:hover{color:var(--ink)}.mode [aria-current]{background:var(--up);color:var(--ink);font-weight:700}

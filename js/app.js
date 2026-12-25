@@ -1,10 +1,7 @@
 /* Giao diện và trạng thái của Kha Studio */
 (() => {
-const $ = s => document.querySelector(s), { GL, Match, Text, Detect } = Studio;
-const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(k => k != null)); return n; };
-const clone = o => JSON.parse(JSON.stringify(o)), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const { GL, Match, Text, Detect, UI } = Studio, { $, el, clone, clamp, ADJ, toast, btn, h2, hint, slider, filePick, defaults, lookFx, download } = UI;
 
-const ADJ = [['exposure', 'Ánh sáng'], ['contrast', 'Tương phản'], ['highlights', 'Vùng sáng'], ['shadows', 'Vùng tối'], ['temp', 'Ấm / lạnh'], ['tint', 'Hồng / xanh lá'], ['saturation', 'Độ đậm màu'], ['vibrance', 'Độ tươi'], ['sharpen', 'Độ nét', 0], ['fade', 'Bạc màu', 0]];
 const RATIOS = [['0', 'Gốc'], ['1', '1:1'], ['0.8', '4:5'], ['0.5625', '9:16'], ['0.75', '3:4'], ['1.3333', '4:3'], ['1.7778', '16:9']];
 const TABS = [['mau', 'Mẫu'], ['chinh', 'Chỉnh'], ['cat', 'Cắt'], ['fx', 'Hiệu ứng'], ['chu', 'Chữ'], ['preset', 'Preset']];
 const blank = () => ({ match: { ref: null, strength: 85, skin: 65 }, adjust: {}, effects: [], texts: [], crop: { ratio: '0', zoom: 0, x: 0, y: 0, turn: 0, angle: 0, flip: false } });
@@ -57,14 +54,6 @@ function fit() {
   const st = $('#stage'), g = geometry(), pad = innerWidth < 820 ? 20 : 56, k = Math.min((st.clientWidth - pad) / g.w, (st.clientHeight - pad) / g.h);
   $('#wrap').style.width = g.w * k + 'px'; $('#wrap').style.height = g.h * k + 'px';
 }
-function selection() {
-  const t = S.texts[sel], s = $('#sel'); s.hidden = !t || tab !== 'chu' || comparing; if (s.hidden) return;
-  const v = $('#view'), w = $('#wrap'), k = w.clientWidth / v.width, b = Text.box(v.getContext('2d'), t, v.width, v.height);
-  s.style.width = b.w * k + 12 + 'px'; s.style.height = b.h * k + 8 + 'px';
-  s.style.transformOrigin = `${-b.x * k + 6}px ${-b.y * k + 4}px`;
-  s.style.left = t.x * w.clientWidth + b.x * k - 6 + 'px'; s.style.top = t.y * w.clientHeight + b.y * k - 4 + 'px'; s.style.transform = `rotate(${t.rot}deg)`;
-}
-
 /* ---------- Mở ảnh và video mẫu ---------- */
 async function readImage(file) {
   let b;
@@ -108,34 +97,7 @@ async function sheet() {
 }
 
 /* ---------- Mảnh giao diện ---------- */
-let toastT; function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 4500); }
-Studio.onEffectError = k => toast(`Hiệu ứng "${Studio.findEffect(k)?.name || k}" bị lỗi nên được bỏ qua.`);
 Studio.onRestore = draw;
-const btn = (text, onclick, cls = '') => el('button', { type: 'button', textContent: text, onclick, className: cls });
-const h2 = t => el('h2', { textContent: t }), hint = t => el('p', { className: 'hint', textContent: t });
-function slider(name, get, set, { min = -100, max = 100, step, def = 0, after = draw } = {}) {
-  step ??= max - min <= 10 ? .01 : 1;
-  const out = el('output'), show = () => out.textContent = +(+get()).toFixed(2);
-  const r = el('input', { type: 'range', min, max, step, ariaLabel: name, title: 'Bấm đúp để về mặc định' }); r.value = get();
-  r.oninput = () => { set(+r.value); show(); after(); }; r.onchange = commit;
-  r.ondblclick = () => { r.value = def; r.oninput(); commit(); }; show();
-  return el('label', { className: 'sl' }, el('span', { textContent: name }), r, out);
-}
-function color(name, get, set) { const i = el('input', { type: 'color', value: get() }); i.oninput = () => { set(i.value); draw(); }; i.onchange = commit; return el('label', { className: 'col' }, name, i); }
-function filePick(text, accept, fn, cls = 'btn') { const i = el('input', { type: 'file', accept, hidden: true }); i.onchange = () => { fn(i.files[0]); i.value = ''; }; const l = el('label', { className: cls, tabIndex: 0 }, text, i); return l; }
-
-/* Ảnh nhỏ xem thử từng hiệu ứng */
-let thumbRun = 0;
-function thumbs(list) {
-  if (!photo) return; const run = ++thumbRun, small = base(150);
-  const next = () => { if (run !== thumbRun || !list.length) return;
-    const [cv, extra] = list.shift();
-    try { const o = GL.render(small, recipe(extra)); cv.width = small.width; cv.height = small.height; cv.getContext('2d').drawImage(o, 0, 0); } catch (e) { console.error(e); }
-    setTimeout(next); };
-  setTimeout(next, 30);
-}
-const defaults = (def, over = {}) => Object.fromEntries(def.params.map(p => [p.id, over[p.id] ?? p.def]));
-const lookFx = l => l.effects.map(([id, o]) => ({ id, params: defaults(Studio.findEffect(id), o) }));
 
 /* ---------- Các tab ---------- */
 const PANELS = {
@@ -154,7 +116,7 @@ const PANELS = {
   },
   chinh(p) {
     p.append(h2('Chỉnh ánh sáng và màu'));
-    for (const [id, name, min = -100] of ADJ) p.append(slider(name, () => S.adjust[id] || 0, v => S.adjust[id] = v, { min }));
+    UI.adjust(p, () => S.adjust);
     p.append(btn('Đặt lại', () => { S.adjust = {}; commit(); panel(); draw(); }));
   },
   cat(p) {
@@ -165,89 +127,31 @@ const PANELS = {
       btn('Đặt lại', () => { S.crop = blank().crop; commit(); panel(); draw(); }));
   },
   fx(p) {
-    if (S.effects.length) p.append(h2('Đang dùng'));
-    S.effects.forEach((e, i) => {
-      const def = Studio.findEffect(e.id); if (!def) return;
-      const mini = (t, label, fn, dis) => { const b = btn(t, fn, 'mini'); b.ariaLabel = b.title = label; b.disabled = !!dis; return b; };
-      const box = el('div', { className: 'fx' }, el('div', {}, el('b', { textContent: def.name }),
-        mini('↑', 'Đưa lên trước', () => { S.effects.splice(i - 1, 0, S.effects.splice(i, 1)[0]); commit(); panel(); draw(); }, !i),
-        mini(e.off ? 'Bật' : 'Tắt', 'Bật hoặc tắt', () => { e.off = !e.off; commit(); panel(); draw(); }), mini('Xoá', 'Xoá hiệu ứng', () => { S.effects.splice(i, 1); commit(); panel(); draw(); })));
-      if (!e.off) for (const q of def.params) box.append(q.type === 'color' ? color(q.name, () => e.params[q.id], v => e.params[q.id] = v) : slider(q.name, () => e.params[q.id], v => e.params[q.id] = v, q));
-      p.append(box);
-    });
-    const g = el('div', { className: 'grid' }), list = [];
-    for (const def of Studio.effects) {
-      const cv = el('canvas', { width: 90, height: 90 }), b = btn('', () => { S.effects.push({ id: def.id, params: defaults(def) }); commit(); panel(); $('#panel').scrollTop = 0; draw(); }, S.effects.some(e => e.id === def.id) ? 'on' : '');
-      b.append(cv, def.name); b.dataset.fx = def.id; g.append(b); list.push([cv, { effects: [{ id: def.id, params: defaults(def) }] }]);
-    }
-    p.append(h2('Thêm hiệu ứng'), g); thumbs(list);
+    UI.effects(p, S.effects, base(150), recipe);
   },
   chu(p) {
     const add = o => { S.texts.push(Text.make(o)); sel = S.texts.length - 1; commit(); panel(); draw(); };
     p.append(btn('Thêm chữ', () => add(S.texts.length ? { y: clamp(.3 + S.texts.length * .12, .1, .9) } : {}), 'main'));
     S.texts.forEach((t, i) => p.append(el('div', { className: 'item' }, btn(t.text.split('\n')[0].slice(0, 28) || '(trống)', () => { sel = i; panel(); draw(); }, i === sel ? 'main' : ''), btn('Xoá', () => { S.texts.splice(i, 1); sel = -1; commit(); panel(); draw(); }))));
     const t = S.texts[sel]; if (!t) { if (S.texts.length) p.append(hint('Bấm vào chữ trên ảnh để sửa, kéo để di chuyển.')); return; }
-    const ta = el('textarea', { value: t.text, ariaLabel: 'Nội dung chữ' }); ta.oninput = () => { t.text = ta.value; draw(); }; ta.onchange = commit;
-    const fonts = el('div', { className: 'fonts' });
-    for (const [f, w] of Studio.fonts) { const b = btn(f, () => { t.font = f; commit(); fonts.querySelector('.on')?.classList.remove('on'); b.classList.add('on'); draw(); }, t.font === f ? 'on' : ''); b.style.fontFamily = `"${f}"`; b.style.fontWeight = w; fonts.append(b); }
-    const st = el('div', { className: 'row chips' }); for (const s of Text.styles) { const b = btn(s.name, () => { Object.assign(t, Text.plain, s.set); commit(); panel(); draw(); }); st.append(b); }
-    const al = el('div', { className: 'row' }); for (const [v, n] of [['left', 'Trái'], ['center', 'Giữa'], ['right', 'Phải']]) al.append(btn(n, () => { t.align = v; commit(); panel(); draw(); }, t.align === v ? 'on' : ''));
-    const s = (n, k, min, max, def = 0) => slider(n, () => t[k], v => t[k] = v, { min, max, def }), c = (n, k) => color(n, () => t[k], v => t[k] = v);
-    p.append(ta, h2('Font'), fonts, h2('Kiểu có sẵn'), st, h2('Tuỳ chỉnh'), c('Màu chữ', 'color'), s('Cỡ chữ', 'size', 2, 50, 11), s('Xoay', 'rot', -180, 180), s('Cong', 'curve', -100, 100), s('Giãn chữ', 'spacing', -10, 80), s('Giãn dòng', 'line', 70, 220, 115), s('Độ rõ', 'opacity', 0, 100, 100), al,
-      s('Viền', 'stroke', 0, 40), c('Màu viền', 'strokeColor'), s('Bóng', 'shadow', 0, 100), c('Màu bóng', 'shadowColor'), s('Neon', 'glow', 0, 100), c('Màu neon', 'glowColor'), s('Nền chữ', 'bg', 0, 100), c('Màu nền', 'bgColor'), s('Bo góc nền', 'bgRound', 0, 100, 25));
-    requestAnimationFrame(() => { const on = fonts.querySelector('.on'); if (on) fonts.scrollLeft = on.offsetLeft - fonts.offsetLeft - 20; });
+    UI.textControls(p, t);
   },
   preset(p) {
-    const g = el('div', { className: 'grid' }), list = [];
-    for (const l of Studio.looks) { const cv = el('canvas', { width: 90, height: 90 }), b = btn('', () => { S.adjust = { ...l.adjust }; S.effects = lookFx(l); if (l.match) { S.match.ref = l.match; refFrames = []; } commit(); draw(); toast(`Đã áp "${l.name}"`); }); b.append(cv, l.name); g.append(b);
-      list.push([cv, { ...(l.match && { match: { lut: Match.lut(photoStats, l.match), strength: S.match.strength / 100, skin: S.match.skin / 100 } }), adjust: Object.fromEntries(ADJ.map(([id]) => [id, (l.adjust[id] || 0) / 100])), effects: lookFx(l) }]); }
-    p.append(h2('Phối sẵn'), g, h2('Preset của tôi'));
-    const mine = store();
-    if (!mine.length) p.append(hint('Chưa có. Chỉnh ảnh ưng ý rồi lưu công thức lại để dùng cho ảnh sau, kể cả màu lấy từ video mẫu.'));
-    mine.forEach((m, i) => p.append(el('div', { className: 'item' }, btn(m.name, () => { const d = clone(m.data); S.match = d.match; S.adjust = d.adjust; S.effects = d.effects; if (d.texts.length) S.texts = d.texts; refFrames = []; sel = -1; commit(); draw(); toast(`Đã áp "${m.name}"`); }),
-      btn('Xoá', () => { if (confirm(`Xoá preset "${m.name}"?`)) { mine.splice(i, 1); store(mine); panel(); } }))));
-    const name = el('input', { type: 'text', placeholder: 'Tên preset', maxLength: 40, ariaLabel: 'Tên preset' }), ck = el('input', { type: 'checkbox' });
-    p.append(name, el('label', { className: 'check' }, ck, 'Lưu kèm chữ'), btn('Lưu công thức hiện tại', () => {
-      mine.push({ name: name.value.trim() || 'Preset ' + (mine.length + 1), data: clone({ match: S.match, adjust: S.adjust, effects: S.effects, texts: ck.checked ? S.texts : [] }) }); if (store(mine)) { panel(); toast('Đã lưu preset'); } }, 'main'),
-      el('div', { className: 'row' }, btn('Sao lưu ra file', () => mine.length ? download(new Blob([JSON.stringify({ khaStudio: 1, presets: mine }, null, 1)], { type: 'application/json' }), 'kha-studio-preset.json') : toast('Chưa có preset nào để sao lưu')), filePick('Nạp từ file', '.json,application/json', importPresets)),
-      hint('Preset nằm trong trình duyệt này. Xoá dữ liệu duyệt web sẽ mất, nên thỉnh thoảng hãy sao lưu.'));
-    thumbs(list);
+    UI.presets(p, { small: base(150), recipe, stats: photoStats, texts: true,
+      applyLook: l => { S.adjust = { ...l.adjust }; S.effects = lookFx(l); if (l.match) { S.match.ref = l.match; refFrames = []; } },
+      applyMine: d => { S.match = d.match; S.adjust = d.adjust; S.effects = d.effects; if (d.texts.length) S.texts = d.texts; refFrames = []; sel = -1; },
+      current: t => ({ match: S.match, adjust: S.adjust, effects: S.effects, texts: t ? S.texts : [] }) });
   },
 };
 function panel() {
-  thumbRun++; const p = $('#panel'), y = p.scrollTop, same = p.dataset.tab === tab; p.dataset.tab = tab; p.replaceChildren();
+  UI.stopThumbs(); const p = $('#panel'), y = p.scrollTop, same = p.dataset.tab === tab; p.dataset.tab = tab; p.replaceChildren();
   if (!photo) p.append(hint('Chọn ảnh trước, rồi các công cụ sẽ hiện ở đây.')); else PANELS[tab](p);
   p.scrollTop = same ? y : 0;
   [...$('#tabs').children].forEach(b => b.setAttribute('aria-selected', b.dataset.t === tab));
 }
 for (const [id, name] of TABS) { const b = btn(name, () => { tab = id; panel(); selection(); }); b.dataset.t = id; b.setAttribute('role', 'tab'); $('#tabs').append(b); }
 
-/* ---------- Preset ---------- */
-function store(v) {
-  try { if (!v) return (JSON.parse(localStorage.getItem('kha-presets')) || []).map(cleanPreset).filter(Boolean); localStorage.setItem('kha-presets', JSON.stringify(v)); return true; }
-  catch { if (v) toast('Trình duyệt không cho lưu. Hãy tắt chế độ ẩn danh rồi thử lại.'); return v ? false : []; }
-}
-/* Chỉ nhận đúng những trường web hiểu, để file hỏng không làm sập trang. */
-function cleanPreset(m) {
-  try {
-    const num = (v, a, b, d) => Number.isFinite(v) ? clamp(v, a, b) : d, hex = (v, d) => /^#[0-9a-f]{6}$/i.test(v) ? v : d, d = m.data, r = d.match.ref;
-    const okRef = r && r.q?.length === 65 && r.q.every(Number.isFinite) && r.zones?.length === 5 && r.zones.every(z => z.length === 3 && z.every(Number.isFinite));
-    const base = Text.make();
-    return { name: String(m.name).slice(0, 40), data: {
-      match: { ref: okRef ? r : null, strength: num(d.match.strength, 0, 100, 85), skin: num(d.match.skin, 0, 100, 65) },
-      adjust: Object.fromEntries(ADJ.map(([k]) => [k, num(d.adjust?.[k], -100, 100, 0)])),
-      effects: (d.effects || []).flatMap(e => { const f = Studio.findEffect(e.id); return f ? [{ id: f.id, off: !!e.off, params: Object.fromEntries(f.params.map(p => [p.id, p.type === 'color' ? hex(e.params?.[p.id], p.def) : num(e.params?.[p.id], p.min, p.max, p.def)])) }] : []; }),
-      texts: (d.texts || []).slice(0, 50).map(t => Object.fromEntries(Object.entries(base).map(([k, v]) => [k, typeof v === 'number' ? num(t[k], -360, 500, v) : v[0] === '#' ? hex(t[k], v) : k === 'font' ? (Studio.fonts.some(f => f[0] === t[k]) ? t[k] : v) : String(t[k] ?? v).slice(0, 2000)]))) } };
-  } catch { return null; }
-}
-async function importPresets(f) {
-  if (!f) return;
-  try { const add = JSON.parse(await f.text()).presets.map(cleanPreset).filter(Boolean); if (!add.length) throw 0; if (store([...store(), ...add])) { panel(); toast(`Đã nạp ${add.length} preset`); } }
-  catch { toast('File này không phải preset của Kha Studio.'); }
-}
-
 /* ---------- Lưu ảnh ---------- */
-function download(blob, name) { const u = URL.createObjectURL(blob), a = el('a', { href: u, download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
 $('#save').onclick = () => {
   const g = geometry(), long = Math.round(Math.max(g.w, g.h)), s = $('#dim'); s.replaceChildren();
   for (const [n, v] of [['Gốc', long], ['Vừa', 2048], ['Nhỏ', 1080]]) if (n === 'Gốc' || v < long) { const k = v / long; s.append(el('option', { value: v, textContent: `${n}, ${Math.round(g.w * k)}×${Math.round(g.h * k)}` })); }
@@ -270,7 +174,6 @@ $('#compare').onpointerdown = () => cmp(true); for (const e of ['pointerup', 'po
 $('#compare').onkeydown = e => { if (e.key === ' ' || e.key === 'Enter') cmp(true); }; $('#compare').onkeyup = () => cmp(false); $('#compare').oncontextmenu = e => e.preventDefault();
 addEventListener('keydown', e => {
   if (/TEXTAREA|SELECT/.test(e.target.tagName) || e.target.type === 'text') return;
-  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('label[tabindex]')) { e.preventDefault(); e.target.click(); return; }
   if (!photo || $('#dlg').open) return;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? step(redo, hist) : step(hist, redo); }
   if ((e.key === 'Delete' || e.key === 'Backspace') && tab === 'chu' && S.texts[sel]) { S.texts.splice(sel, 1); sel = -1; commit(); panel(); draw(); }
@@ -280,32 +183,11 @@ addEventListener('dragover', e => { e.preventDefault(); stage.classList.add('dro
 addEventListener('dragleave', e => { if (!e.relatedTarget) stage.classList.remove('drop'); });
 addEventListener('drop', e => { e.preventDefault(); stage.classList.remove('drop'); const f = e.dataTransfer.files[0]; if (!f) return; if (/^video\//.test(f.type)) { if (!photo) return toast('Chọn ảnh của bạn trước, rồi thả video mẫu.'); tab = 'mau'; openRef(f); } else openPhoto(f); });
 
-let drag = null;
-$('#wrap').onpointerdown = e => {
-  if (!photo || e.target.id === 'grip') return; const w = $('#wrap'), r = w.getBoundingClientRect(), v = $('#view');
-  if (tab === 'cat') drag = { crop: true, x: e.clientX, y: e.clientY, cx: S.crop.x, cy: S.crop.y, k: geometry().w / r.width };
-  else {
-    const k = v.width / r.width, px = (e.clientX - r.left) * k, py = (e.clientY - r.top) * k; let hit = -1;
-    for (let i = S.texts.length - 1; i >= 0 && hit < 0; i--) { const t = S.texts[i], a = -t.rot * Math.PI / 180, dx = px - t.x * v.width, dy = py - t.y * v.height, x = dx * Math.cos(a) - dy * Math.sin(a), y = dx * Math.sin(a) + dy * Math.cos(a), b = Text.box(v.getContext('2d'), t, v.width, v.height), m = 10 * k; if (x > b.x - m && x < b.x + b.w + m && y > b.y - m && y < b.y + b.h + m) hit = i; }
-    if (hit < 0) { if (tab === 'chu' && sel >= 0) { sel = -1; panel(); selection(); } return; }
-    if (hit !== sel || tab !== 'chu') { sel = hit; tab = 'chu'; panel(); selection(); }
-    const t = S.texts[hit]; drag = { t, x: e.clientX, y: e.clientY, tx: t.x, ty: t.y, w: r.width, h: r.height };
-  }
-  w.setPointerCapture(e.pointerId);
-};
-$('#grip').onpointerdown = e => {
-  e.stopPropagation(); const t = S.texts[sel], r = $('#wrap').getBoundingClientRect(), cx = r.left + t.x * r.width, cy = r.top + t.y * r.height;
-  drag = { t, grip: true, cx, cy, d: Math.hypot(e.clientX - cx, e.clientY - cy), a: Math.atan2(e.clientY - cy, e.clientX - cx), size: t.size, rot: t.rot }; $('#wrap').setPointerCapture(e.pointerId);
-};
-$('#wrap').onpointermove = e => {
-  if (!drag) return; const d = drag;
-  if (d.crop) { const g = geometry(), c = S.crop, mv = (o, dx, m) => m > .5 ? clamp(o - dx * d.k / m * 100, -100, 100) : 0; c.x = mv(d.cx, e.clientX - d.x, g.mx); c.y = mv(d.cy, e.clientY - d.y, g.my); }
-  else if (d.grip) { d.t.size = clamp(d.size * Math.hypot(e.clientX - d.cx, e.clientY - d.cy) / Math.max(1, d.d), 2, 50); let a = d.rot + (Math.atan2(e.clientY - d.cy, e.clientX - d.cx) - d.a) * 180 / Math.PI; a = ((a + 540) % 360) - 180; d.t.rot = Math.abs(a) < 3 ? 0 : Math.round(a); }
-  else { const snap = v => Math.abs(v - .5) < .012 ? .5 : clamp(v, 0, 1); d.t.x = snap(d.tx + (e.clientX - d.x) / d.w); d.t.y = snap(d.ty + (e.clientY - d.y) / d.h); }
-  draw();
-};
-const end = () => { if (!drag) return; const g = drag.grip; drag = null; commit(); if (g) panel(); };
-$('#wrap').onpointerup = end; $('#wrap').onpointercancel = end;
+const { selection } = UI.textStage({ texts: () => S.texts, sel: () => S.texts[sel], shown: () => tab === 'chu' && !comparing,
+  pick: t => { sel = S.texts.indexOf(t); if (t) tab = 'chu'; panel(); selection(); },
+  free: (e, r) => { if (tab !== 'cat') return; const x0 = e.clientX, y0 = e.clientY, c0 = { ...S.crop }, k = geometry().w / r.width; // kéo khung cắt
+    return e => { const g = geometry(), c = S.crop, mv = (o, dx, m) => m > .5 ? clamp(o - dx * k / m * 100, -100, 100) : 0; c.x = mv(c0.x, e.clientX - x0, g.mx); c.y = mv(c0.y, e.clientY - y0, g.my); }; } });
+Object.assign(UI.hooks, { draw, commit, panel });
 new ResizeObserver(draw).observe(stage);
 buttons(); panel();
 })();

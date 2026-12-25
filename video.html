@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1d1d1f">
+<title>Kha Studio, dựng video</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%231d1d1f'/><circle cx='16' cy='16' r='8' fill='%23e5392b'/></svg>">
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/video.css">
+</head>
+<body>
+<header>
+  <h1>Kha Studio</h1>
+  <div class="mode"><a href="index.html">Ảnh</a><a aria-current="page">Video</a></div>
+  <div class="tools" id="tools" hidden><button id="save" class="main">Xuất video</button></div>
+</header>
+<main class="vid">
+  <section id="stage" aria-label="Video đang dựng">
+    <label id="empty" tabindex="0">
+      <strong>Chọn clip để bắt đầu</strong>
+      <span>Chọn nhiều video và ảnh cùng lúc. Mọi thứ ở lại trên máy bạn.</span>
+      <input type="file" accept="video/*,image/*" multiple id="files" hidden>
+    </label>
+    <div id="wrap" hidden><canvas id="view"></canvas><div id="sel" hidden><i id="grip" title="Kéo để đổi cỡ và xoay"></i></div></div>
+  </section>
+  <aside>
+    <nav id="tabs" role="tablist"></nav>
+    <div id="panel" role="tabpanel"></div>
+  </aside>
+  <section id="time" hidden aria-label="Dòng thời gian">
+    <div id="bar"></div>
+    <div id="tl" tabindex="0" aria-label="Kéo ngang để tua"><div id="track"></div></div><i id="head"></i>
+  </section>
+</main>
+<dialog id="dlg">
+  <form method="dialog">
+    <h2>Xuất video</h2>
+    <label>Cỡ hình<select id="dim"><option value="1080">1080p, đăng mạng đẹp</option><option value="720">720p, nhẹ và nhanh hơn</option><option value="540">540p, bản nháp xem thử</option></select></label>
+    <label>Độ mượt<select id="fps"><option value="30">30 hình mỗi giây</option><option value="60">60 hình mỗi giây, xuất lâu gấp đôi</option></select></label>
+    <p class="hint" id="info"></p>
+    <div class="acts"><button value="no">Đóng</button><button value="ok" id="dosave" class="main">Bắt đầu xuất</button></div>
+  </form>
+</dialog>
+<dialog id="run">
+  <h2 id="runt">Đang xuất</h2>
+  <progress id="prog" max="1" value="0"></progress><p class="hint" id="runm"></p>
+  <video id="done" controls playsinline hidden></video>
+  <div class="acts" id="runa"></div>
+</dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="js/core.js"></script>
+<script src="js/fonts.js"></script>
+<script src="js/match.js"></script>
+<script src="js/detect.js"></script>
+<script src="js/text.js"></script>
+<!-- Hiệu ứng: thêm file mới thì thêm một dòng ở đây -->
+<script src="js/effects/anh-sang.js"></script>
+<script src="js/effects/phim-cu.js"></script>
+<script src="js/effects/bien-dang.js"></script>
+<script src="js/effects/chuyen-dong.js"></script>
+<script src="js/looks.js"></script>
+<script src="js/ui.js"></script>
+<script src="vendor/mediabunny.js"></script>
+<script src="vendor/aac-encoder.js"></script>
+<script src="js/motion.js"></script>
+<script src="js/synth.js"></script>
+<script src="js/media.js"></script>
+<script src="js/render.js"></script>
+<script src="js/auto.js"></script>
+<script src="js/export.js"></script>
+<script src="js/video.js"></script>
+</body>
+</html>

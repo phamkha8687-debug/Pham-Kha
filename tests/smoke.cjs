@@ -46,11 +46,11 @@ const out = process.argv[2] || fs.mkdtempSync(path.join(os.tmpdir(), 'kha-')), u
   await tab('mau'); const [ph] = await Promise.all([p.waitForEvent('download'), p.click('text=Xuất phiếu mẫu')]); await ph.saveAs(out + '/phieu-mau.jpg'); await p.screenshot({ path: out + '/7-do.png' });
   while (await p.isEnabled('#undo')) await p.click('#undo');
   await tab('fx'); await p.waitForTimeout(3500); await p.screenshot({ path: out + '/2-hieu-ung.png' });
-  const ids = await p.evaluate(() => Studio.effects.map(e => e.id));
+  const ids = await p.evaluate(() => Studio.effects.filter(e => !e.video).map(e => e.id));
   for (const id of ids) { await p.click(`[data-fx=${id}]`); await p.waitForTimeout(150); const d = diff(orig, await snap()); assert(d > .02, `hiệu ứng ${id} không thay đổi ảnh (${d})`); await p.click('.fx button:has-text("Xoá")'); }
   console.log(ids.length + ' hiệu ứng chạy được');
   // Bảng xem tất cả hiệu ứng
-  await p.evaluate(async f => { const i = new Image(); i.src = 'data:image/png;base64,' + f; await i.decode(); const b = document.createElement('canvas'); b.width = 450; b.height = 600; b.getContext('2d').drawImage(i, 0, 0, 450, 600); const s = document.createElement('canvas'); s.id = 'sheet'; s.width = 6 * 300; s.height = 3 * 400; const x = s.getContext('2d'); Studio.effects.forEach((e, k) => x.drawImage(Studio.GL.render(b, { effects: [{ id: e.id, params: Object.fromEntries(e.params.map(p => [p.id, p.def])) }] }), k % 6 * 300, (k / 6 | 0) * 400, 298, 398)); window.sheet = s.toDataURL('image/jpeg'); }, fs.readFileSync(photo, 'base64'));
+  await p.evaluate(async f => { const i = new Image(); i.src = 'data:image/png;base64,' + f; await i.decode(); const b = document.createElement('canvas'); b.width = 450; b.height = 600; b.getContext('2d').drawImage(i, 0, 0, 450, 600); const s = document.createElement('canvas'); s.id = 'sheet'; s.width = 6 * 300; s.height = 4 * 400; const x = s.getContext('2d'); Studio.effects.filter(e => !e.video).forEach((e, k) => x.drawImage(Studio.GL.render(b, { effects: [{ id: e.id, params: Object.fromEntries(e.params.map(p => [p.id, p.def])) }] }), k % 6 * 300, (k / 6 | 0) * 400, 298, 398)); window.sheet = s.toDataURL('image/jpeg'); }, fs.readFileSync(photo, 'base64'));
   fs.writeFileSync(out + '/hieu-ung.jpg', Buffer.from((await p.evaluate(() => window.sheet)).split(',')[1], 'base64'));
 
   await tab('chu'); await p.click('text=Thêm chữ'); await p.fill('textarea', 'Đà Lạt ngày ấy\nnhững buổi chiều'); assert(await p.evaluate(() => document.querySelector('.fonts').clientHeight >= 46), 'hàng font bị bóp'); await p.click('text=Neon hồng'); await p.waitForTimeout(400);

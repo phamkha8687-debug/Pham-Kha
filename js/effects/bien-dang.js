@@ -1,7 +1,7 @@
 /* Hiệu ứng nhiễu, biến dạng và đồ hoạ */
 Studio.effect({ id: 'glitch', name: 'Nhiễu sóng', params: [
   { id: 'amount', name: 'Độ mạnh', min: 0, max: 1, def: .5 }, { id: 'seed', name: 'Kiểu nhiễu', min: 0, max: 50, step: 1, def: 7 }],
-  glsl: `vec3 fx(vec2 uv){ float s=p_seed*13.7, o=0.;
+  glsl: `vec3 fx(vec2 uv){ float s=p_seed*13.7+tick(8.)*5.3, o=0.;
     for(int i=1;i<=3;i++){ float b=floor(uv.y*float(i)*9.+s); if(hash(vec2(b,s+float(i)))>.72) o+=(hash(vec2(b,s+8.))-.5)*.22*p_amount; }
     float k=(.004+abs(o)*.18)*p_amount*2.; vec2 u=uv+vec2(o,0.); vec3 c=vec3(src(u+vec2(k,0.)).r,src(u).g,src(u-vec2(k,0.)).b);
     vec2 g=floor(uv*vec2(14.,34.)+s); if(hash(g)>1.-.035*p_amount) c=c.gbr*1.15; return c; }` });

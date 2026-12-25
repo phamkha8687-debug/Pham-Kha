@@ -11,12 +11,13 @@ Studio.GL = (() => {
   // Hàm dùng chung cho mọi hiệu ứng. px = 1/1000 cạnh ngắn, nhờ vậy ảnh xem trước và ảnh xuất giống nhau.
   const HEAD = `#version 300 es
   precision highp float; in vec2 vUv; out vec4 outColor;
-  uniform sampler2D tex; uniform vec2 res; uniform float px;
+  uniform sampler2D tex; uniform vec2 res; uniform float px, time;
   vec3 src(vec2 uv){ return texture(tex, clamp(uv,0.,1.)).rgb; }
   float luma(vec3 c){ return dot(c, vec3(.2126,.7152,.0722)); }
   float hash(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
   float noise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
     return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y); }
+  float tick(float fps){ return mod(floor(time*fps),512.); } // số khung nhiễu, ảnh tĩnh luôn là 0
   vec3 blurAt(vec2 uv, float r){ // r tính theo px
     vec3 s=src(uv); float w=1.;
     for(int i=1;i<64;i++){ float t=sqrt(float(i)/64.), a=float(i)*2.39996, k=exp(-2.*t*t);
@@ -122,7 +123,7 @@ Studio.GL = (() => {
   }
 
   /* base: canvas ảnh đã cắt. recipe: {match:{lut,strength,skin}, adjust, effects}. Trả về canvas WebGL. */
-  function render(base, recipe) {
+  function render(base, recipe, time = 0) {
     if (!canvas) init();
     const w = base.width, h = base.height; resize(w, h);
     gl.bindVertexArray(vao); gl.viewport(0, 0, w, h);
@@ -155,7 +156,7 @@ Studio.GL = (() => {
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, lutTex);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, from);
       gl.uniform1i(loc('tex'), 0); gl.uniform1i(loc('lut'), 1);
-      gl.uniform2f(loc('res'), w, h); gl.uniform1f(loc('px'), Math.min(w, h) / 1000);
+      gl.uniform2f(loc('res'), w, h); gl.uniform1f(loc('px'), Math.min(w, h) / 1000); gl.uniform1f(loc('time'), time);
       for (const k in u) Array.isArray(u[k]) ? gl.uniform3fv(loc(k), u[k]) : gl.uniform1f(loc(k), u[k]);
       gl.drawArrays(gl.TRIANGLES, 0, 3); from = t.tex;
     });
