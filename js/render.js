@@ -1,6 +1,6 @@
 /* Dựng một khung hình của dự án tại thời điểm t, và trộn tiếng. Xem trước và xuất file dùng chung phần này. */
 Studio.Render = (() => {
-  const { GL, Text, Motion, Match, Cut, Track } = Studio, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const { GL, Text, Motion, Match, Cut, Track, Fuse, Sound } = Studio, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   /* Vị trí từng clip trên dòng thời gian. Chuyển cảnh làm hai clip chồng lên nhau. */
   function layout(P) {
     let t = 0; const items = P.clips.map((c, i) => {
@@ -12,12 +12,14 @@ Studio.Render = (() => {
   }
   /* Tốc độ lên xuống trong một clip: đường tốc độ được cân lại nên độ dài clip không đổi */
   const RAMPS = { montage: ['Nhanh, chậm, nhanh', [2.4, 2.2, .8, .45, .45, .8, 2.2, 2.4]], bullet: ['Khựng giữa', [3, 3, 3, .3, .22, .22, .3, 3, 3, 3]], slowin: ['Nhanh rồi chậm', [3, 2.8, 1.6, .7, .45, .4, .4]], slowout: ['Chậm rồi nhanh', [.4, .4, .45, .7, 1.6, 2.8, 3]], waves: ['Nhấp nhô', [2.2, .5, 2.2, .5, 2.2, .5, 2.2]], hit: ['Lao tới rồi thường', [4, 3.6, 1, .8, .8, .8, .8, .8]] };
-  const curves = {}; for (const id in RAMPS) { const k = RAMPS[id][1], N = 200, f = new Float64Array(N + 1); for (let i = 0; i < N; i++) { const u = (i + .5) / N * (k.length - 1), q = Math.floor(u), w = u - q, z = w * w * (3 - 2 * w); f[i + 1] = f[i] + k[q] + (k[q + 1] - k[q]) * z; } curves[id] = f.map(v => v / f[N]); }
-  const bend = (c, u) => { const f = curves[c.ramp]; if (!f) return u; const q = clamp(u, 0, 1) * 200, i = Math.min(199, q | 0); return f[i] + (f[i + 1] - f[i]) * (q - i); };
-  const unbend = (c, v) => { const f = curves[c.ramp]; if (!f) return v; v = clamp(v, 0, 1); let a = 0, b = 200; while (b - a > 1) { const m = a + b >> 1; f[m] <= v ? a = m : b = m; } return (a + (v - f[a]) / Math.max(1e-9, f[b] - f[a])) / 200; };
-  const rate = (o, t) => { if (!curves[o.c.ramp]) return o.c.speed; const u = (t - o.start) / o.len; return o.c.speed * (bend(o.c, u + .005) - bend(o.c, u - .005)) / (clamp(u + .005, 0, 1) - clamp(u - .005, 0, 1)); };
-  const outOf = (o, s) => curves[o.c.ramp] ? o.start + unbend(o.c, (s - o.c.in) / (o.c.out - o.c.in)) * o.len : o.start + (s - o.c.in) / o.c.speed; // giây trong clip gốc -> giây trên dòng thời gian
-  const srcOf = (o, t) => curves[o.c.ramp] ? o.c.in + bend(o.c, (t - o.start) / o.len) * (o.c.out - o.c.in) : o.c.in + (t - o.start) * o.c.speed;
+  const curves = {}, sums = k => { const N = 200, f = new Float64Array(N + 1); for (let i = 0; i < N; i++) { const u = (i + .5) / N * (k.length - 1), q = Math.floor(u), w = u - q, z = w * w * (3 - 2 * w); f[i + 1] = f[i] + k[q] + (k[q + 1] - k[q]) * z; } return f.map(v => v / f[N]); }; for (const id in RAMPS) curves[id] = sums(RAMPS[id][1]);
+  /* c.ramp = 'tay': đường tốc độ tự vẽ, c.rv là các mức nhanh chậm trải đều trong clip */
+  const own = new Map(), curveOf = c => { if (c.ramp !== 'tay') return curves[c.ramp]; if (!(c.rv?.length > 1)) return; const k = c.rv.join(); if (!own.has(k)) { if (own.size > 80) own.clear(); own.set(k, sums(c.rv)); } return own.get(k); };
+  const bend = (c, u) => { const f = curveOf(c); if (!f) return u; const q = clamp(u, 0, 1) * 200, i = Math.min(199, q | 0); return f[i] + (f[i + 1] - f[i]) * (q - i); };
+  const unbend = (c, v) => { const f = curveOf(c); if (!f) return v; v = clamp(v, 0, 1); let a = 0, b = 200; while (b - a > 1) { const m = a + b >> 1; f[m] <= v ? a = m : b = m; } return (a + (v - f[a]) / Math.max(1e-9, f[b] - f[a])) / 200; };
+  const rate = (o, t) => { if (!curveOf(o.c)) return o.c.speed; const u = (t - o.start) / o.len; return o.c.speed * (bend(o.c, u + .005) - bend(o.c, u - .005)) / (clamp(u + .005, 0, 1) - clamp(u - .005, 0, 1)); };
+  const outOf = (o, s) => curveOf(o.c) ? o.start + unbend(o.c, (s - o.c.in) / (o.c.out - o.c.in)) * o.len : o.start + (s - o.c.in) / o.c.speed; // giây trong clip gốc -> giây trên dòng thời gian
+  const srcOf = (o, t) => curveOf(o.c) ? o.c.in + bend(o.c, (t - o.start) / o.len) * (o.c.out - o.c.in) : o.c.in + (t - o.start) * o.c.speed;
   const active = (L, t) => { const r = L.items.filter(o => t >= o.start && t < o.end); return r.length ? r.slice(-2) : L.items.slice(-1); };
   const overAt = (L, t) => (L.overs || []).filter(o => t >= o.start && t < o.end), shown = (L, t) => [...active(L, t), ...overAt(L, t)];
   const srcTime = (o, t, m) => clamp(srcOf(o, t), 0, Math.max(0, (m?.dur ?? 1e9) - .001));
@@ -38,6 +40,7 @@ Studio.Render = (() => {
     if (k.move === 'hand') { z *= 1.06; sx = (Math.sin(sec * 1.7) + .6 * Math.sin(sec * 3.1 + 1)) * .009; sy = (Math.sin(sec * 1.3 + 2) + .6 * Math.sin(sec * 2.7)) * .009; rot += Math.sin(sec * 1.1) * .5; } if (k.move === 'swing') { z *= 1.14; rot += Math.sin(sec * 1.8) * 3; } if (k.move === 'roll') { z *= 1.12 + .1 * p; rot += -4 + 8 * p; }
     z *= punch; const sd = m && k.steady ? Track.steady(m, k, srcTime(o, t, m)) : null; if (sd) { z *= sd[3]; rot += sd[2] * 180 / Math.PI * (k.flip ? -1 : 1); }
     const s = (k.fit === 'cover' ? Math.max(W / iw, H / ih) : Math.min(W / iw, H / ih)) * z, w = iw * s, h = ih * s;
+    if (k.aim) { const a = Track.at(k.aim, srcTime(o, t, m)); if (a) { if (w > W + 1) px = clamp((k.flip ? -1 : 1) * (a[1] - .5) * w * 2 / (w - W), -1, 1); if (h > H + 1) py = clamp((a[2] - .5) * h * 2 / (h - H), -1, 1); } }
     return { tx: W / 2 + sx * W, ty: H / 2 + sy * H, rot, flip: k.flip, x: -w / 2 - (k.flip ? -1 : 1) * px * Math.max(0, w - W) / 2 + (sd ? sd[0] * w : 0), y: -h / 2 - py * Math.max(0, h - H) / 2 + (sd ? sd[1] * h : 0), w, h };
   }
   /* Điểm (u, v) của hình gốc nằm ở đâu trên khung (0..1) */
@@ -51,7 +54,7 @@ Studio.Render = (() => {
   const KEYS = ['zoom', 'x', 'y', 'rot'];
   function pose(k, p) {
     const f = k.kf; if (!f?.length) return { zoom: k.zoom, x: k.x, y: k.y, rot: k.rot || 0 }; if (p <= f[0].p) return f[0]; const l = f[f.length - 1]; if (p >= l.p) return l;
-    const i = f.findIndex(q => q.p > p), a = f[i - 1], b = f[i], u = (p - a.p) / Math.max(1e-6, b.p - a.p), e = u * u * (3 - 2 * u), o = {}; for (const q of KEYS) o[q] = a[q] + (b[q] - a[q]) * e; return o;
+    const i = f.findIndex(q => q.p > p), a = f[i - 1], b = f[i], u = (p - a.p) / Math.max(1e-6, b.p - a.p), e = Fuse.ease(a.e, u), o = {}; for (const q of KEYS) o[q] = a[q] + (b[q] - a[q]) * e; return o;
   }
   const maxZoom = c => (c.steady ? 1.2 : 1) * (1 + Math.max(c.zoom || 0, ...(c.kf || []).map(q => q.zoom)) / 50) * ({ in: 1.14, out: 1.14, deep: 1.4, punch: 1.22, snap: 1.2, step: 1.3 }[c.move] || 1.13);
 
@@ -62,25 +65,27 @@ Studio.Render = (() => {
   /* Giữ lại phần hình nằm trong độ trong của c */
   function clipTo(img, c, w, h) { const e = pad('ovsee', w, h), g = e.getContext('2d'); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, w, h); g.drawImage(img, 0, 0); g.globalCompositeOperation = 'destination-in'; g.drawImage(c, 0, 0); g.globalCompositeOperation = 'source-over'; return e; }
   function over(P, x, o, f, t, W, H, m) {
-    if (!f?.[0]) return; if (o.c.cut || o.c.skin) f = Cut.apply(f, o.c, m, srcTime(o, t, m), mediaOf, 'ov', o.c.full ? W : W * o.c.size / 100, o.c.full ? H : 1); const go = o.go, k = go ? { ...o.c, x: o.c.x + go[0], y: o.c.y + go[1], size: o.c.size * go[2] } : o.c, a = clamp((t - o.start) / .35, 0, 1), b = clamp((o.end - t) / .35, 0, 1); let al = k.opacity / 100, s = 1, dx = 0, dy = 0;
+    if (!f?.[0]) return; if (o.c.cut || o.c.skin) f = Cut.apply(f, o.c, m, srcTime(o, t, m), mediaOf, 'ov', o.c.full ? W : W * o.c.size / 100, o.c.full ? H : 1); const go = o.go, c0 = Fuse.keyed(o.c, t), k = go ? { ...c0, x: c0.x + go[0], y: c0.y + go[1], size: c0.size * go[2] } : c0, a = clamp((t - o.start) / .35, 0, 1), b = clamp((o.end - t) / .35, 0, 1); let al = k.opacity / 100, s = 1, dx = 0, dy = 0;
     const anim = (id, q) => { const e = soft(q); if (id === 'fade') al *= q; if (id === 'pop') { al *= Math.min(1, q * 3); s *= Math.max(.01, 1 + 2.2 * (q - 1) ** 3 + 1.2 * (q - 1) ** 2); } if (id === 'up') { al *= Math.min(1, q * 2); dy += (1 - e) * .25; } if (id === 'side') { al *= Math.min(1, q * 2); dx += (1 - e) * (k.x < .5 ? -.4 : .4); } }; anim(k.ain, a); anim(k.aout, b);
     let img = f[0]; const [, iw, ih] = f;
-    if (k.full) { const see = k.cut?.mode === 'trong'; img = place('ov', img, iw, ih, { ...o, c: { ...k, fit: 'cover', zoom: 0, x: 0, y: 0, rot: 0, move: k.move || 'none' } }, t, W, H, 1, m, see); if (!k.key) { const c = img; img = GL.render(img, recipe(P, m, k.effects || []), t); if (see) img = clipTo(img, c, W, H); } else img = GL.key(img, k.key); x.save(); x.globalAlpha = clamp(al, 0, 1); x.drawImage(img, 0, 0, W, H); x.restore(); return; }
-    const q = box(k, iw, ih, W, H), w = Math.max(2, Math.round(q.w)), h = Math.max(2, Math.round(q.h)), c = pad('ovbox', w, h), y = c.getContext('2d'); y.setTransform(1, 0, 0, 1, 0, 0); y.clearRect(0, 0, w, h); y.imageSmoothingQuality = 'high'; const see = m?.alpha || k.cut?.mode === 'trong', z = Math.max(w / iw, h / ih); y.drawImage(img, (w - iw * z) / 2, (h - ih * z) / 2, iw * z, ih * z); img = k.key ? GL.key(c, k.key) : k.effects?.length ? GL.render(c, { effects: k.effects }, t) : c; if (see && !k.key && k.effects?.length) img = clipTo(img, c, w, h);
+    if (k.full) { const see = k.cut?.mode === 'trong'; img = place('ov', img, iw, ih, { ...o, c: { ...k, fit: 'cover', zoom: 0, x: 0, y: 0, rot: 0, move: k.move || 'none' } }, t, W, H, 1, m, see); if (!k.key) { const c = img; const r = recipe(P, m, flat(k.effects || [])); if (!GL.idle(r)) img = GL.render(img, r, t); img = olds(img, k.effects, 'o' + k.id, t, W, H); if (see) img = clipTo(img, c, W, H); } else img = GL.key(img, k.key); if (k.mask) img = Fuse.shape(img, k.mask, W, H); x.save(); x.globalCompositeOperation = k.blend || 'source-over'; x.globalAlpha = clamp(al, 0, 1); x.drawImage(img, 0, 0, W, H); x.restore(); return; }
+    const q = box(k, iw, ih, W, H), w = Math.max(2, Math.round(q.w)), h = Math.max(2, Math.round(q.h)), c = pad('ovbox', w, h), y = c.getContext('2d'); y.setTransform(1, 0, 0, 1, 0, 0); y.clearRect(0, 0, w, h); y.imageSmoothingQuality = 'high'; const see = m?.alpha || k.cut?.mode === 'trong', z = Math.max(w / iw, h / ih); y.drawImage(img, (w - iw * z) / 2, (h - ih * z) / 2, iw * z, ih * z); img = k.key ? GL.key(c, k.key) : k.effects?.length ? olds(GL.render(c, { effects: flat(k.effects) }, t), k.effects, 'o' + k.id, t, w, h) : c; if (see && !k.key && k.effects?.length) img = clipTo(img, c, w, h); if (k.mask) img = Fuse.shape(img, k.mask, w, h);
     const R = k.shape === 'circle' ? w / 2 : Math.min(w, h) * (k.round || 0) / 200, path = g => { x.beginPath(); x.roundRect(-w / 2 - g, -h / 2 - g, w + 2 * g, h + 2 * g, R ? R + g : 0); }, bd = (k.border || 0) / 1000 * Math.min(W, H) * 1.5;
     x.save(); x.globalAlpha = clamp(al, 0, 1); x.translate(q.x + dx * W, q.y + dy * H); x.rotate((k.rot || 0) * Math.PI / 180); x.scale(s, s);
-    if (k.shadow && !k.key) { x.save(); x.shadowColor = `rgba(0,0,0,${k.shadow / 130})`; x.shadowBlur = Math.min(W, H) * .04; x.shadowOffsetY = Math.min(W, H) * .012; if (see && !bd && !R) x.drawImage(img, -w / 2, -h / 2); else { x.fillStyle = '#000'; path(bd); x.fill(); } x.restore(); }
-    if (bd && !k.key) { x.fillStyle = k.borderColor; path(bd); x.fill(); } if (R) { path(0); x.clip(); } if (k.flip) x.scale(-1, 1); x.imageSmoothingQuality = 'high'; x.drawImage(img, -w / 2, -h / 2, w, h); x.restore();
+    if (k.shadow && !k.key && !k.mask) { x.save(); x.shadowColor = `rgba(0,0,0,${k.shadow / 130})`; x.shadowBlur = Math.min(W, H) * .04; x.shadowOffsetY = Math.min(W, H) * .012; if (see && !bd && !R) x.drawImage(img, -w / 2, -h / 2); else { x.fillStyle = '#000'; path(bd); x.fill(); } x.restore(); }
+    if (bd && !k.key && !k.mask) { x.fillStyle = k.borderColor; path(bd); x.fill(); } if (R) { path(0); x.clip(); } if (k.flip) x.scale(-1, 1); x.imageSmoothingQuality = 'high'; x.globalCompositeOperation = k.blend || 'source-over'; x.drawImage(img, -w / 2, -h / 2, w, h); x.restore();
   }
   /* Hiệu ứng chỉ chạy trong một đoạn: tự lớn dần lúc vào và nhỏ dần lúc ra */
-  const ranged = (P, t) => (P.fxr || []).filter(f => t >= f.start && t < f.start + f.len).map(f => { const e = clamp(Math.min((t - f.start) / .12, (f.start + f.len - t) / .12), 0, 1), q = f.params; return [{ id: f.fx, params: 'amount' in q ? { ...q, amount: q.amount * e } : q }, t - f.start]; });
+  const ranged = (P, t) => (P.fxr || []).filter(f => t >= f.start && t < f.start + f.len).map(f => { const e = clamp(Math.min((t - f.start) / .12, (f.start + f.len - t) / .12), 0, 1), q = f.params; return [{ id: f.fx, params: 'amount' in q ? { ...q, amount: q.amount * e } : q }, t - f.start, f.id]; });
 
+  /* Hiệu ứng nhớ khung cũ chạy riêng, sau các hiệu ứng thường */
+  const flat = l => l.filter(e => !Fuse.isPast(e)), olds = (img, l, key, t, W, H, at) => { for (const e of l || []) if (Fuse.isPast(e) && !e.off) img = Fuse.past(img, e, key, t, W, H, at); return img; };
   let luts = new Map(); // bảng màu theo từng clip gốc và từng mẫu
   function recipe(P, m, effects, plain, c) {
     const f = P.fx; let lut = null;
     if (f.match.ref && m?.stats && !plain) { const key = m.id + JSON.stringify(f.match.ref.zones) + f.match.ref.q[32]; if (!luts.has(key)) { if (luts.size > 60) luts = new Map(); luts.set(key, Match.lut(m.stats, f.match.ref)); } lut = luts.get(key); }
     const adjust = {}; if (!plain) for (const k in f.adjust) adjust[k] = f.adjust[k] / 100; if (c?.fix) for (const k in c.fix) adjust[k] = clamp((adjust[k] || 0) + c.fix[k] / 100, -1, 1);
-    return { match: { lut, strength: f.match.strength / 100, skin: f.match.skin / 100 }, adjust, ...(!plain && { hsl: f.hsl, tone: f.tone, curve: f.curve, cube: f.cube }), effects };
+    return { match: { lut, strength: f.match.strength / 100, skin: f.match.skin / 100 }, adjust, ...(!plain && { hsl: f.hsl, tone: f.tone, curve: f.curve, cube: f.cube }), ...((c?.pro || !plain && f.pro) && { pro: [c?.pro, !plain && f.pro] }), effects };
   }
 
   /* frame(o, srcT) trả về [hình, rộng, cao] hoặc null. */
@@ -97,21 +102,30 @@ Studio.Render = (() => {
     if (!L.items.length) { x.fillStyle = '#000'; x.fillRect(0, 0, W, H); return; }
     const b = P.beat, punch = P.pulse && b ? 1 + .075 * P.pulse * Math.exp(-6 * ((((t - b.first) * b.bpm / 60) % 1 + 1) % 1)) : 1;
     const act = active(L, t), one = (key, o) => { const m = media.get(o.c.m), s = m && srcTime(o, t, m), f = m && Cut.apply(frame(o, s), o.c, m, s, media, key, W, H); return place(key, f?.[0], f?.[1], f?.[2], o, t, W, H, punch, m); };
-    if (act.length === 1) { const o = act[0]; x.drawImage(GL.render(one('a', o), recipe(P, media.get(o.c.m), [...o.c.effects, ...P.fx.effects], false, o.c), t), 0, 0); }
+    const person = o => { const m = media.get(o.c.m), s = m && srcTime(o, t, m), f = m && Cut.apply(frame(o, s), o.c, m, s, media, 'sau', W, H, true); return f && place('sau', f[0], f[1], f[2], o, t, W, H, punch, m, true); };
+    /* Hình của một clip đã xong màu, hiệu ứng riêng và hiệu ứng quanh người */
+    const shot = (key, o, more = []) => { const m = media.get(o.c.m), c = o.c, fx = c.effects, hard = c.aura?.id || c.only && fx.length || fx.some(Fuse.isPast), man = c.aura?.id || c.only ? person(o) : null, base = one(key, o); let r = recipe(P, m, [...flat(fx), ...(hard ? [] : more)], false, c);
+      if (c.pro?.sec?.track) { const s = c.pro.sec, go = drift(L, t, s, W, H, media); r = { ...r, pro: [{ ...c.pro, sec: go ? { ...s, x: s.x + go[0], y: s.y + go[1], size: s.size * go[2] } : { ...s, on: false } }, P.fx.pro] }; }
+      const go = (b, q, at = t) => GL.idle(q) ? b : GL.render(b, q, at); let img = go(base, r); if (!hard) return img;
+      if (c.only && man && fx.length) { const full = Fuse.copy('du', olds(img, fx, c.id, t, W, H), W, H), bare = Fuse.copy('tron', go(base, { ...r, effects: [] }), W, H), top = c.only === 'nen' ? bare : full, y = top.getContext('2d'); y.globalCompositeOperation = 'destination-in'; y.drawImage(man, 0, 0); y.globalCompositeOperation = 'source-over'; const under = c.only === 'nen' ? full : bare; under.getContext('2d').drawImage(top, 0, 0); img = under; }
+      else img = olds(img, fx, c.id, t, W, H); if (c.aura?.id && man) { const cl = Fuse.copy('nguoi2', img, W, H), y = cl.getContext('2d'); y.globalCompositeOperation = 'destination-in'; y.drawImage(man, 0, 0); y.globalCompositeOperation = 'source-over'; img = Fuse.aura(img, cl, c.aura, t, W, H, c.id); }
+      if (more.length) img = GL.render(Fuse.copy('sau2', img, W, H), recipe(P, null, more, true), t); return img; };
+    if (act.length === 1) { const o = act[0]; x.drawImage(shot('a', o, flat(P.fx.effects)), 0, 0); }
     else {
       const [A, B] = act, ga = pad('ga', W, H), gb = pad('gb', W, H), mix = pad('mix', W, H), tr = Studio.findTransition(B.c.tr.id) || Studio.findTransition('fade'), p = clamp((t - B.start) / Math.max(.001, B.tr), 0, 1);
-      ga.getContext('2d').drawImage(GL.render(one('a', A), recipe(P, media.get(A.c.m), A.c.effects, false, A.c), t), 0, 0); gb.getContext('2d').drawImage(GL.render(one('b', B), recipe(P, media.get(B.c.m), B.c.effects, false, B.c), t), 0, 0);
+      ga.getContext('2d').drawImage(shot('a', A), 0, 0); gb.getContext('2d').drawImage(shot('b', B), 0, 0);
       const y = mix.getContext('2d'); y.setTransform(1, 0, 0, 1, 0, 0); y.globalAlpha = 1; y.fillStyle = '#000'; y.fillRect(0, 0, W, H); Studio.drawTransition(tr, y, ga, gb, p, W, H);
-      const fx = [...(tr.fx?.(p) || []), ...P.fx.effects]; x.drawImage(fx.length ? GL.render(mix, recipe(P, null, fx, true), t) : mix, 0, 0);
+      const fx = [...(tr.fx?.(p) || []), ...flat(P.fx.effects)]; x.drawImage(fx.length ? GL.render(mix, recipe(P, null, fx, true), t) : mix, 0, 0);
     }
-    for (const q of P.masks || []) if (q.track?.live ? seen(L, t, q, media) : t >= q.start && t < q.start + q.len) { const go = drift(L, t, q, W, H, media); if (go) hide(x, out, q, go, W, H); }
-    const on = P.texts.filter(s => t >= s.start && t < s.start + s.len), word = s => { const go = s.track && drift(L, t, s, W, H, media), q = Motion.text(s, t - s.start, s.len); Text.draw(x, go ? { ...q, x: q.x + go[0], y: q.y + go[1], size: q.size * (s.track.grow ? go[2] : 1) } : q, W, H); }, back = on.filter(s => s.behind);
+    if (P.fx.effects.some(Fuse.isPast)) x.drawImage(olds(out, P.fx.effects, 'g', t, W, H), 0, 0);
+    for (const q0 of P.masks || []) { const q = Fuse.keyed(q0, t); if (q.track?.live ? seen(L, t, q, media) : t >= q.start && t < q.start + q.len) { const go = drift(L, t, q, W, H, media); if (go) hide(x, out, q, go, W, H); } }
+    const on = P.texts.filter(s => t >= s.start && t < s.start + s.len), word = s => { s = Fuse.keyed(s, t); const go = s.track && drift(L, t, s, W, H, media), q = Motion.text(s, t - s.start, s.len); Text.draw(x, go ? { ...q, x: q.x + go[0], y: q.y + go[1], size: q.size * (s.track.grow ? go[2] : 1) } : q, W, H); }, back = on.filter(s => s.behind);
     if (back.length) { // chữ nằm sau người: cất người ra, viết chữ, rồi đặt người lại
       const o = act.length > 1 && clamp((t - act[1].start) / Math.max(.001, act[1].tr), 0, 1) < .5 ? act[0] : act[act.length - 1], m = media.get(o.c.m), s = m && srcTime(o, t, m), f = m && Cut.apply(frame(o, s), o.c, m, s, media, 'sau', W, H, true); let man = null;
       if (f) { const mk = place('sau', f[0], f[1], f[2], o, t, W, H, punch, m, true); man = pad('nguoi', W, H); const y = man.getContext('2d'); y.globalCompositeOperation = 'source-over'; y.clearRect(0, 0, W, H); y.drawImage(out, 0, 0); y.globalCompositeOperation = 'destination-in'; y.drawImage(mk, 0, 0); y.globalCompositeOperation = 'source-over'; }
       back.forEach(word); if (man) x.drawImage(man, 0, 0); }
     for (const o of overAt(L, t)) { const m = media.get(o.c.m); if (o.c.track) { const go = drift(L, t, o.c, W, H, media); if (!go) continue; o.go = o.c.track.grow ? go : [go[0], go[1], 1]; } else o.go = null; if (m) over(P, x, o, frame(o, srcTime(o, t, m)), t, W, H, m); }
-    for (const [e, at] of ranged(P, t)) x.drawImage(GL.render(out, { effects: [e] }, at), 0, 0);
+    for (const [e, at, id] of ranged(P, t)) x.drawImage(Fuse.isPast(e) ? Fuse.past(out, e, 'f' + id, t, W, H, at) : GL.render(out, { effects: [e] }, at), 0, 0);
     if (P.bars) { const h = Math.round(W > H ? (H - W / 2.35) / 2 : H * .09); if (h > 0) { x.fillStyle = '#000'; x.fillRect(0, 0, W, h); x.fillRect(0, H - h, W, h); } }
     for (const s of on) if (!s.behind) word(s);
     if (P.fade) { const k = (L.T - t) / .6; if (k < 1) { x.fillStyle = `rgba(0,0,0,${1 - Math.max(0, k)})`; x.fillRect(0, 0, W, H); } }
@@ -119,7 +133,7 @@ Studio.Render = (() => {
 
   /* ---------- Tiếng ---------- */
   function clipGain(P, o, next, t) { // nhỏ dần ở chỗ chuyển cảnh, và chống tiếng lụp bụp ở chỗ cắt
-    let g = o.c.vol / 100 * P.voice / 100; const a = t - o.start, b = o.end - t, fi = Math.max(.015, o.tr), fo = Math.max(.015, next?.tr || 0); return Math.max(0, g * clamp(a / fi, 0, 1) * clamp(b / fo, 0, 1));
+    let g = o.c.vol / 100 * P.voice / 100; const a = t - o.start, b = o.end - t, fi = Math.max(.015, o.tr, o.c.fi || 0), fo = Math.max(.015, next?.tr || 0, o.c.fo || 0); return Math.max(0, g * clamp(a / fi, 0, 1) * clamp(b / fo, 0, 1));
   }
   /* Âm lượng nhạc theo thời gian (10 điểm mỗi giây): tự nhỏ lại khi có tiếng nói */
   function musicCurve(P, L, media) {
@@ -134,12 +148,12 @@ Studio.Render = (() => {
     return a.filter(s => s.t < L.T);
   }
   async function mix(P, L, media, music, progress) {
-    const SR = 48000, c = new OfflineAudioContext(2, Math.max(1, Math.ceil(L.T * SR)), SR), master = c.createDynamicsCompressor(); Object.assign(master, {}); master.threshold.value = -8; master.ratio.value = 6; master.connect(c.destination); let any = false;
+    const SR = 48000, c = new OfflineAudioContext(2, Math.max(1, Math.ceil(L.T * SR)), SR), master = c.createDynamicsCompressor(); Object.assign(master, {}); master.threshold.value = -8; master.ratio.value = 6; master.connect(c.destination); let any = false; if ([...L.items, ...(L.overs || [])].some(o => o.c.dn)) await Sound.prepare(c);
     const all = [...L.items, ...(L.overs || [])]; for (const o of all) {
       const m = media.get(o.c.m); if (m?.kind !== 'video' || !o.c.vol || !P.voice) continue;
       let tr = null; try { tr = await Studio.Media.open(m.file).getPrimaryAudioTrack(); if (tr && !await tr.canDecode()) tr = null; } catch { } if (!tr) continue;
-      const g = c.createGain(), nx = o.ov ? null : L.items[o.i + 1], vx = Studio.Voice.make(c, o.c.voice); if (vx) { g.connect(vx.in); vx.out.connect(master); } else g.connect(master); g.gain.setValueAtTime(clipGain(P, o, nx, o.start), Math.max(0, o.start));
-      for (const k of [Math.max(.015, o.tr), o.len - Math.max(.015, nx?.tr || 0), o.len]) if (k > 0) g.gain.linearRampToValueAtTime(clipGain(P, o, nx, o.start + k), o.start + k);
+      const g = c.createGain(), nx = o.ov ? null : L.items[o.i + 1], vx = Sound.chain(c, o.c); if (vx) { g.connect(vx.in); vx.out.connect(master); } else g.connect(master); g.gain.setValueAtTime(clipGain(P, o, nx, o.start), Math.max(0, o.start));
+      const fi = Math.max(.015, o.tr, o.c.fi || 0), fo = Math.max(.015, nx?.tr || 0, o.c.fo || 0); for (const k of [...[.25, .5, .75, 1].flatMap(u => [fi * u, o.len - fo * u]), o.len].sort((a, b) => a - b)) if (k > 0 && k <= o.len + 1e-6) g.gain.linearRampToValueAtTime(clipGain(P, o, nx, o.start + k), o.start + k);
       for await (const { buffer, timestamp } of new Mediabunny.AudioBufferSink(tr).buffers(o.c.in, o.c.out)) {
         let at = outOf(o, Math.max(timestamp, o.c.in)), off = 0; if (timestamp < o.c.in) off = o.c.in - timestamp; const left = o.c.out - timestamp - off; if (left <= 0 || off >= buffer.duration) continue;
         const s = c.createBufferSource(); s.buffer = buffer; const take = Math.min(left, buffer.duration - off); s.playbackRate.value = o.c.ramp ? clamp(take / Math.max(1e-4, outOf(o, timestamp + off + take) - at), .05, 16) : o.c.speed; s.connect(g); s.start(Math.max(0, at), off, take); any = true;
@@ -148,7 +162,7 @@ Studio.Render = (() => {
     }
     if (music && P.music.vol) { const s = c.createBufferSource(), g = c.createGain(), v = musicCurve(P, L, media); s.buffer = music.buffer; s.loop = true; g.gain.setValueAtTime(v[0], 0); v.forEach((k, i) => i && g.gain.linearRampToValueAtTime(k, i / 10)); s.connect(g); g.connect(master); s.start(0, (P.music.from || 0) % music.buffer.duration); any = true; }
     for (const q of sounds(P, L)) { const s = c.createBufferSource(), g = c.createGain(); s.buffer = await Promise.resolve(Studio.Synth.sfx(q.fx)).catch(() => null); if (!s.buffer) continue; g.gain.value = q.vol / 100; s.connect(g); g.connect(master); s.start(q.t); any = true; }
-    return any ? c.startRendering() : null;
+    if (!any) return null; const b = await c.startRendering(); if (P.loud) b.kha = Sound.level(b); return b;
   }
   return { layout, active, overAt, shown, srcTime, srcOf, outOf, rate, RAMPS, pose, maxZoom, box, maskBox, geom, toFrame, fromFrame, drift, draw, clipGain, musicCurve, sounds, mix };
 })();

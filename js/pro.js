@@ -15,7 +15,7 @@ Studio.Pro = A => {
   /* Những đoạn cần mặt nạ mà chưa có */
   function missing() {
     const out = [], put = (m, a, b) => { if (m && !Cut.has(m, a, b)) out.push([m, a, b]); };
-    for (const o of all()) if (o.c.cut || o.c.skin) put(mediaOf(o.c), o.c.in, o.c.out);
+    for (const o of all()) if (o.c.cut || o.c.skin || o.c.aura?.id || o.c.only) put(mediaOf(o.c), o.c.in, o.c.out);
     for (const x of A.P.texts) if (x.behind) for (const o of A.L.items) { const a = Math.max(o.start, x.start), b = Math.min(o.end, x.start + x.len), m = mediaOf(o.c); if (b > a && m) { const s = [Render.srcTime(o, a, m), Render.srcTime(o, b, m)]; put(m, Math.min(...s), Math.max(...s)); } } return out;
   }
   const ready = c => { const m = mediaOf(c); return !!m && Cut.has(m, c.in, c.out); };
@@ -78,7 +78,7 @@ Studio.Pro = A => {
   }
   function mask(p, q) {
     p.append(el('div', { className: 'row' }, btn('‹ Xong', () => { A.choose(); A.timeline(); A.panel(); A.draw(); }), btn('Xoá', A.remove)), h2(q.face ? 'Che khuôn mặt' : 'Vùng che'), hint('Kéo trên màn xem để dời, kéo nút góc để đổi cỡ.'), choices(MODES, () => q.mode, v => { q.mode = v; setTimeout(A.panel); }));
-    p.append(q.mode === 'den' ? UI.color('Màu phủ', () => q.color, v => q.color = v) : slider('Độ mạnh', () => q.k, v => q.k = v, { min: 0, def: 60 }), choices([['tron', 'Tròn'], ['rect', 'Chữ nhật']], () => q.shape, v => q.shape = v), slider('Cỡ', () => q.size, v => q.size = v, { min: 3, max: 200, def: 24 }), slider('Cao / rộng', () => Math.round(q.ar * 100), v => q.ar = v / 100, { min: 20, max: 300, def: 100, unit: '%' }));
+    p.append(q.mode === 'den' ? UI.color('Màu phủ', () => q.color, v => q.color = v) : slider('Độ mạnh', () => q.k, v => q.k = v, { min: 0, def: 60 }), choices([['tron', 'Tròn'], ['rect', 'Chữ nhật']], () => q.shape, v => q.shape = v), ...(q.track || q.face ? [] : A.keys(q)), slider('Cỡ', () => q.size, v => q.size = v, { min: 3, max: 200, def: 24 }), slider('Cao / rộng', () => Math.round(q.ar * 100), v => q.ar = v / 100, { min: 20, max: 300, def: 100, unit: '%' }));
     if (!q.face) p.append(el('div', { className: 'row' }, q.track ? btn('Bỏ bám vật', () => { delete q.track; again(); }, 'on') : btn('Bám theo vật bên dưới', () => { const [W, H] = frameSize(), b = Render.maskBox(q, W, H); bind(q, q.x, q.y, b.w / W, b.h / H, true); }, 'main')), slider('Bắt đầu', () => q.start, v => q.start = v, { min: 0, max: Math.max(1, A.L.T), step: .01, unit: 's' }), slider('Kéo dài', () => q.len, v => q.len = v, { min: .1, max: Math.max(2, A.L.T), step: .05, unit: 's' }));
     p.append(btn('Dùng kiểu che này cho mọi vùng', () => { for (const z of A.P.masks) Object.assign(z, { mode: q.mode, k: q.k, color: q.color, shape: q.shape }); again(); toast('Đã áp cho mọi vùng che.'); }));
   }
@@ -86,7 +86,7 @@ Studio.Pro = A => {
   /* ---------- Màu, chép kiểu ---------- */
   const mid = c => { const m = mediaOf(c); return m.thumbs[clamp((c.in + c.out) / 2 / m.gap | 0, 0, m.thumbs.length - 1)]; };
   function colour(p, c) { p.append(h2('Màu riêng của clip này'), el('div', { className: 'row' }, btn('Tự cân sáng và màu', () => { c.fix = UI.autoAdjust(mid(c)); again(); }), c.fix ? btn('Bỏ', () => { c.fix = null; again(); }) : '')); if (c.fix) UI.adjust(p, () => c.fix);
-    if (A.P.clips.length > 1) p.append(btn('Chép kiểu clip này cho mọi clip', () => { for (const q of A.P.clips) if (q !== c) Object.assign(q, clone({ fix: c.fix || null, effects: c.effects, fit: c.fit, move: c.move, voice: c.voice || '', vol: c.vol })); again(); toast('Đã chép màu, hiệu ứng, kiểu khung, chuyển động và âm lượng.'); })); }
+    if (A.P.clips.length > 1) p.append(btn('Chép kiểu clip này cho mọi clip', () => { for (const q of A.P.clips) if (q !== c) Object.assign(q, clone({ fix: c.fix || null, pro: c.pro || null, effects: c.effects, fit: c.fit, move: c.move, voice: c.voice || '', vol: c.vol })); again(); toast('Đã chép màu, hiệu ứng, kiểu khung, chuyển động và âm lượng.'); })); }
   const autoAll = () => { for (const c of A.P.clips) c.fix = UI.autoAdjust(mid(c)); again(); toast('Đã cân sáng và màu từng clip.'); };
 
   /* ---------- Ảnh bìa, khung an toàn, file dự án ---------- */
@@ -114,5 +114,5 @@ Studio.Pro = A => {
   const opener = () => filePick('Mở file dự án', '.khastudio', unpack, 'btn');
   /* Mở lại mặt nạ và số đo rung đã cất */
   async function restore() { for (const id of A.media.keys()) try { const c = await A.DB.get('files', 'cut:' + id), v = await A.DB.get('files', 'move:' + id); if (c) await Cut.unpack(id, c); if (v) Track.unpack(id, JSON.parse(await v.text())); } catch (e) { console.warn(e); } }
-  return { people, steady, track, behind, masks, mask, spans, colour, autoAll, extra, opener, restore, missing, cutOut, showGuide, calm: () => { waiting = null; $('#stage').classList.remove('aim'); } };
+  return { bind, people, steady, track, behind, masks, mask, spans, colour, autoAll, extra, opener, restore, missing, cutOut, showGuide, calm: () => { waiting = null; $('#stage').classList.remove('aim'); } };
 };

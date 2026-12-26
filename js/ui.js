@@ -174,7 +174,7 @@ Studio.UI = (() => {
       const t = o.sel(); s.hidden = !t || !o.shown(); if (s.hidden) return;
       const q = o.live?.(t) || t, k = w.clientWidth / v.width, b = (o.box || Text.box)(v.getContext('2d'), q, v.width, v.height);
       s.style.width = b.w * k + 12 + 'px'; s.style.height = b.h * k + 8 + 'px'; s.style.transformOrigin = `${-b.x * k + 6}px ${-b.y * k + 4}px`;
-      s.style.left = q.x * w.clientWidth + b.x * k - 6 + 'px'; s.style.top = q.y * w.clientHeight + b.y * k - 4 + 'px'; s.style.transform = `rotate(${t.rot}deg)`;
+      s.style.left = q.x * w.clientWidth + b.x * k - 6 + 'px'; s.style.top = q.y * w.clientHeight + b.y * k - 4 + 'px'; s.style.transform = `rotate(${q.rot}deg)`;
     }
     w.onpointerdown = e => {
       if (e.target.id === 'grip') return; const r = w.getBoundingClientRect(), own = o.free?.(e, r);
@@ -184,22 +184,24 @@ Studio.UI = (() => {
         for (let i = list.length - 1; i >= 0 && !hit; i--) { const own = list[i], t = o.live?.(own) || own, a = -t.rot * Math.PI / 180, dx = px - t.x * v.width, dy = py - t.y * v.height, X = dx * Math.cos(a) - dy * Math.sin(a), Y = dx * Math.sin(a) + dy * Math.cos(a), b = (o.box || Text.box)(x, t, v.width, v.height), m = 10 * k; if (X > b.x - m && X < b.x + b.w + m && Y > b.y - m && Y < b.y + b.h + m) hit = own; }
         if (!hit) { if (o.sel() && o.shown()) o.pick(null); return; }
         if (hit !== o.sel() || !o.shown()) o.pick(hit);
-        drag = { t: hit, x: e.clientX, y: e.clientY, tx: hit.x, ty: hit.y, w: r.width, h: r.height, mates: hit.g ? (o.all || o.texts)().filter(q => q !== hit && q.g === hit.g).map(q => [q, q.x, q.y]) : [] };
+        const key = o.key?.(hit); drag = { t: hit, key, k0: key && { ...key }, x: e.clientX, y: e.clientY, tx: hit.x, ty: hit.y, w: r.width, h: r.height, mates: hit.g ? (o.all || o.texts)().filter(q => q !== hit && q.g === hit.g).map(q => [q, q.x, q.y]) : [] };
       }
       w.setPointerCapture(e.pointerId);
     };
     $('#grip').onpointerdown = e => {
-      e.stopPropagation(); const t = o.sel(), q = o.live?.(t) || t, r = w.getBoundingClientRect(), cx = r.left + q.x * r.width, cy = r.top + q.y * r.height;
-      drag = { t, grip: true, cx, cy, d: Math.hypot(e.clientX - cx, e.clientY - cy), a: Math.atan2(e.clientY - cy, e.clientX - cx), size: t.size, rot: t.rot }; w.setPointerCapture(e.pointerId);
+      e.stopPropagation(); const t = o.sel(), q = o.live?.(t) || t, r = w.getBoundingClientRect(), cx = r.left + q.x * r.width, cy = r.top + q.y * r.height, key = o.key?.(t);
+      drag = { t, key, k0: key && { ...key }, grip: true, cx, cy, d: Math.hypot(e.clientX - cx, e.clientY - cy), a: Math.atan2(e.clientY - cy, e.clientX - cx), size: t.size, rot: t.rot }; w.setPointerCapture(e.pointerId);
     };
     w.onpointermove = e => {
       if (!drag) return; const d = drag;
       if (d.own) d.own(e);
+      else if (d.key && d.grip) { d.key.s = clamp(d.k0.s * Math.hypot(e.clientX - d.cx, e.clientY - d.cy) / Math.max(1, d.d), .05, 8); d.key.r = Math.round(d.k0.r + (((Math.atan2(e.clientY - d.cy, e.clientX - d.cx) - d.a) * 180 / Math.PI + 540) % 360 - 180)); }
+      else if (d.key) { d.key.x = d.k0.x + (e.clientX - d.x) / d.w; d.key.y = d.k0.y + (e.clientY - d.y) / d.h; }
       else if (d.grip) { d.t.size = clamp(d.size * Math.hypot(e.clientX - d.cx, e.clientY - d.cy) / Math.max(1, d.d), 2, o.max?.(d.t) || 50); let a = d.rot + (Math.atan2(e.clientY - d.cy, e.clientX - d.cx) - d.a) * 180 / Math.PI; a = ((a + 540) % 360) - 180; d.t.rot = Math.abs(a) < 3 ? 0 : Math.round(a); }
       else { const snap = v => Math.abs(v - .5) < .012 ? .5 : clamp(v, 0, 1); d.t.x = snap(d.tx + (e.clientX - d.x) / d.w); d.t.y = snap(d.ty + (e.clientY - d.y) / d.h); for (const [q, x, y] of d.mates) { q.x = x + d.t.x - d.tx; q.y = y + d.t.y - d.ty; } }
       hooks.draw();
     };
-    const end = e => { if (!drag) return; const g = drag.grip, own = drag.own; if (own?.end) { drag = null; return own.end(e); } drag = null; hooks.commit(); if (g) hooks.panel(); };
+    const end = e => { if (!drag) return; const g = drag.grip, own = drag.own; if (own?.end) { drag = null; return own.end(e); } const k = drag.key; drag = null; hooks.commit(); if (g || k) hooks.panel(); };
     w.onpointerup = end; w.onpointercancel = end;
     return { selection };
   }
@@ -208,6 +210,15 @@ Studio.UI = (() => {
   function store(v) {
     try { if (!v) return (JSON.parse(localStorage.getItem('kha-presets')) || []).map(cleanPreset).filter(Boolean); localStorage.setItem('kha-presets', JSON.stringify(v)); return true; }
     catch { if (v) toast('Trình duyệt không cho lưu. Hãy tắt chế độ ẩn danh rồi thử lại.'); return v ? false : []; }
+  }
+  /* Dải màu, đường cong, nhuộm màu, bánh xe màu trong preset */
+  function colours(d) {
+    const ok = Number.isFinite, o = {}, line = v => Array.isArray(v) && v.length > 1 && v.length <= 24 && v.every(q => Array.isArray(q) && q.length === 2 && q.every(ok));
+    if (d.hsl) o.hsl = Object.fromEntries(Object.entries(d.hsl).filter(([k, v]) => /^[0-7]$/.test(k) && Array.isArray(v) && v.length === 3 && v.every(ok)));
+    if (d.curve) o.curve = Object.fromEntries(['rgb', 'r', 'g', 'b'].filter(k => line(d.curve[k])).map(k => [k, d.curve[k]]));
+    const t = d.tone; if (t && ['cs', 'cm', 'ch'].every(k => /^#[0-9a-f]{6}$/i.test(t[k])) && ['ks', 'km', 'kh'].every(k => ok(t[k]))) o.tone = t;
+    const w = d.pro?.w, s = d.pro?.sec; if (w && s && [...'lgho'].every(k => w[k]?.length === 4 && w[k].every(ok)) && /^#[0-9a-f]{6}$/i.test(s.c) && ['tol', 'soft', 'hue', 'sat', 'lig', 'temp', 'x', 'y', 'size', 'ar', 'rot', 'ws'].every(k => ok(s[k]))) { o.pro = JSON.parse(JSON.stringify({ w, sec: s })); delete o.pro.sec.track; }
+    return o;
   }
   /* Chỉ nhận đúng những trường web hiểu, để file hỏng không làm sập trang. */
   function cleanPreset(m) {
@@ -218,6 +229,7 @@ Studio.UI = (() => {
       return { name: String(m.name).slice(0, 40), data: {
         match: { ref: okRef ? r : null, strength: num(d.match.strength, 0, 100, 85), skin: num(d.match.skin, 0, 100, 65) },
         adjust: Object.fromEntries(ADJ.map(([k]) => [k, num(d.adjust?.[k], -100, 100, 0)])),
+        ...colours(d),
         effects: (d.effects || []).flatMap(e => { const f = Studio.findEffect(e.id); return f ? [{ id: f.id, off: !!e.off, params: Object.fromEntries(f.params.map(p => [p.id, p.type === 'color' ? hex(e.params?.[p.id], p.def) : num(e.params?.[p.id], p.min, p.max, p.def)])) }] : []; }),
         texts: (d.texts || []).slice(0, 50).map(t => Object.fromEntries(Object.entries(base).map(([k, v]) => [k, typeof v === 'number' ? num(t[k], -360, 500, v) : v[0] === '#' ? hex(t[k], v) : k === 'font' ? (Studio.fonts.some(f => f[0] === t[k]) ? t[k] : v) : String(t[k] ?? v).slice(0, 2000)]))) } };
     } catch { return null; }
@@ -248,5 +260,5 @@ Studio.UI = (() => {
   /* Phím Enter cho các nhãn chọn file */
   addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('label[tabindex]')) { e.preventDefault(); e.target.click(); } });
 
-  return { hooks, $, el, clone, clamp, ADJ, toast, btn, h2, hint, slider, color, filePick, choices, adjust, grade, curves, autoAdjust, thumbs, stopThumbs, defaults, lookFx, effects, transitions, textControls, titles, emoji, textStage, presets, download };
+  return { cleanPreset, hooks, $, el, clone, clamp, ADJ, toast, btn, h2, hint, slider, color, filePick, choices, adjust, grade, curves, autoAdjust, thumbs, stopThumbs, defaults, lookFx, effects, transitions, textControls, titles, emoji, textStage, presets, download };
 })();

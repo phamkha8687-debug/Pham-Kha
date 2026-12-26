@@ -1,16 +1,17 @@
 /* Xuất MP4 ngay trên máy: giải mã từng clip, dựng từng khung hình, trộn tiếng, đóng gói. */
 Studio.Export = (() => {
   const MB = () => Mediabunny, breathe = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); });
-  async function run({ P, media, music, W, H, fps, onProgress, signal }) {
-    if (!self.VideoEncoder) throw new Error('Trình duyệt này chưa xuất được video. Hãy dùng Chrome hoặc Edge mới nhất, hoặc iPhone từ iOS 16.4.');
-    const { Render, Text } = Studio, M = MB(), L = Render.layout(P), N = Math.max(1, Math.round(L.T * fps)), px = W * H * (fps / 30), bitrate = Math.round(px * 4.6 + 1.2e6);
+  async function run({ P, media, music, W, H, fps, rich = 1, hevc, onlySound, onProgress, signal }) {
+    if (!self.VideoEncoder && !onlySound) throw new Error('Trình duyệt này chưa xuất được video. Hãy dùng Chrome hoặc Edge mới nhất, hoặc iPhone từ iOS 16.4.');
+    const { Render, Text } = Studio, M = MB(), L = Render.layout(P), N = Math.max(1, Math.round(L.T * fps)), px = W * H * (fps / 30), bitrate = Math.round((px * 4.6 * Math.min(1, (2.1e6 / (W * H)) ** .25) + 1.2e6) * rich * (hevc ? .65 : 1));
     const stop = () => { if (signal?.aborted) throw new DOMException('Đã huỷ', 'AbortError'); };
-    onProgress(0, 'Đang chuẩn bị'); await Promise.all(P.texts.map(Text.load));
-    const codec = await M.getFirstEncodableVideoCodec(['avc', 'hevc', 'vp9', 'av1'], { width: W, height: H, bitrate }); if (!codec) throw new Error('Máy này không mã hoá được video ở cỡ đã chọn. Hãy thử cỡ nhỏ hơn.');
+    onProgress(0, 'Đang chuẩn bị'); Studio.Fuse.forget(); if (onlySound) { const b = await Render.mix(P, L, media, music, p => onProgress(p * .95, 'Đang trộn tiếng')); stop(); if (!b) throw new Error('Video này không có tiếng nào.'); return { wav: Studio.Sound.wav(b), loud: b.kha }; } await Promise.all(P.texts.map(Text.load));
+    const codec = await M.getFirstEncodableVideoCodec(hevc ? ['hevc', 'avc', 'vp9', 'av1'] : ['avc', 'hevc', 'vp9', 'av1'], { width: W, height: H, bitrate }); if (!codec) throw new Error('Máy này không mã hoá được video ở cỡ đã chọn. Hãy thử cỡ nhỏ hơn.');
+    const hard = await M.canEncodeVideo(codec, { width: W, height: H, bitrate, hardwareAcceleration: 'prefer-hardware' }).catch(() => false);
     const sound = await Render.mix(P, L, media, music, p => onProgress(p * .08, 'Đang trộn tiếng')); stop();
     let ac = null; if (sound) { if (!await M.canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: 48000, bitrate: 192000 })) MediabunnyAacEncoder.registerAacEncoder(); ac = await M.getFirstEncodableAudioCodec(['aac', 'opus'], { numberOfChannels: 2, sampleRate: 48000 }); }
     const out = new M.Output({ format: new M.Mp4OutputFormat({ fastStart: 'in-memory' }), target: new M.BufferTarget() }), canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H; canvas.getContext('2d', { alpha: false });
-    const vs = new M.CanvasSource(canvas, { codec, bitrate, keyFrameInterval: 2 }), as = ac && new M.AudioBufferSource({ codec: ac, bitrate: 192000 }); out.addVideoTrack(vs, { frameRate: fps }); if (as) out.addAudioTrack(as);
+    const vs = new M.CanvasSource(canvas, { codec, bitrate, keyFrameInterval: 2, ...(hard && { hardwareAcceleration: 'prefer-hardware' }) }), as = ac && new M.AudioBufferSource({ codec: ac, bitrate: 192000 }); out.addVideoTrack(vs, { frameRate: fps }); if (as) out.addAudioTrack(as);
 
     // Mỗi clip một nguồn hình đọc tuần tự; clip nào không giải mã được thì tua bằng thẻ video.
     const readers = new Map(), now = new Map();
@@ -20,7 +21,8 @@ Studio.Export = (() => {
       const times = []; for (let n = 0; n < N; n++) { const t = n / fps; if (Render.shown(L, t).includes(o)) times.push(Render.srcTime(o, t, m) + .001); }
       try {
         const v = await Studio.Media.open(m.file).getPrimaryVideoTrack(); if (!v || !await v.canDecode()) throw 0;
-        const k = Math.min(1, o.ov && !o.c.full ? Math.max(W * o.c.size / 100 / m.w, .1) * 1.2 : Math.max(W / m.w, H / m.h) * Render.maxZoom(o.c)), first = await v.getFirstTimestamp?.() || 0;
+        const k = Math.min(1, o.ov && !o.c.full ? Math.max(W * o.c.size / 100 * Math.max(1, ...(o.c.kf || []).map(z => z.s)) / m.w, .1) * 1.2 : Math.max(W / m.w, H / m.h) * Render.maxZoom(o.c)), first = await v.getFirstTimestamp?.() || 0;
+        if (o.c.smooth) { const src = new M.CanvasSink(v, { poolSize: 5, ...(k < 1 && { width: Math.round(m.w * k), height: Math.round(m.h * k), fit: 'fill' }) }).canvases(Math.max(first, times[0] - .001)); let A = (await src.next()).value, B = (await src.next()).value, i = 0; return { async next() { const t = Math.max(first, times[Math.min(i++, times.length - 1)] - .001); while (B && B.timestamp <= t) { A = B; B = (await src.next()).value; } if (!A) return null; const u = B ? (t - A.timestamp) / Math.max(1e-6, B.timestamp - A.timestamp) : 0; return [B ? Studio.Fuse.between(A.canvas, B.canvas, Math.min(1, Math.max(0, u)), o.c.smooth, o.c.id + A.timestamp) : A.canvas, m.w, m.h]; }, close: () => src.return?.() }; }
         const it = new M.CanvasSink(v, { poolSize: 3, ...(k < 1 && { width: Math.round(m.w * k), height: Math.round(m.h * k), fit: 'fill' }) }).canvasesAtTimestamps(times.map(t => Math.max(first, t))); let last = null;
         return { async next() { const r = await it.next(); if (r.value) last = [r.value.canvas, m.w, m.h]; return last; }, close: () => it.return?.() };
       } catch (e) {
@@ -40,7 +42,7 @@ Studio.Export = (() => {
         if (n % 6 === 0) { const left = (performance.now() - t0) / (n + 1) * (N - n) / 1000; onProgress(.08 + .9 * n / N, n > 20 ? `Còn khoảng ${left > 90 ? Math.round(left / 60) + ' phút' : Math.max(1, Math.round(left)) + ' giây'}` : 'Đang dựng hình'); await breathe(); }
       }
       vs.close(); await audioJob; onProgress(.99, 'Đang đóng gói'); await out.finalize(); onProgress(1, 'Xong');
-      return { blob: new Blob([out.target.buffer], { type: 'video/mp4' }), codec, audio: ac, seconds: L.T };
+      return { blob: new Blob([out.target.buffer], { type: 'video/mp4' }), codec, audio: ac, seconds: L.T, loud: sound?.kha, hard };
     } catch (e) { try { await out.cancel(); } catch { } throw e; } finally { for (const r of readers.values()) r.close(); lock?.release?.(); }
   }
   /* Tạo một file mới chạy ngược từ đoạn [a, b] của clip m */

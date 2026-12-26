@@ -60,3 +60,12 @@ Phiếu là một ảnh gồm các khung hình, mốc giây và số đo. Xem ph
 - `P.masks` vùng che `{start, len, x, y, size, ar, shape, mode: mo|o|den, k, face?, track?}`. Vùng che mặt (`track.live`) hiện theo giây của clip gốc, nên dời clip thì vẫn che đúng.
 - `js/pro.js`: giao diện của các phần trên và file dự án `.khastudio`. Mặt nạ và số đo rung cất trong IndexedDB `files` với khoá `cut:<id clip>`, `move:<id clip>`.
 - Kiểm tra: `node tests/video.cjs thư-mục nguoi` và `bam`. Hình thử là người vẽ, nên job `nguoi` thay máy nhận người bằng phân loại theo màu.
+
+## Ghép hình, thời gian, âm thanh, màu nâng cao
+- `js/grade.js` (hai trang): bánh xe màu và chỉnh riêng một màu, dữ liệu `pro {w: {l,g,h,o}, sec}`, nằm ở `S.pro`, `c.pro` (một clip), `P.fx.pro` (cả video). `Grade.scope` vẽ biểu đồ.
+- `js/fuse.js`: mốc của lớp chèn, chữ, vùng che (`kf: [{p 0..1, x, y lệch thêm, s nhân cỡ, r xoay thêm, o, e kiểu nối}]`, đọc qua `Fuse.keyed`), mặt nạ hình `mask`, hiệu ứng quanh người `c.aura {id, k, c1, c2}`, `c.only: nen|nguoi`, khung giữa cho quay chậm (`c.smooth: tron|ve`, chỉ chạy lúc xuất).
+- Hiệu ứng nhớ khung cũ (nhóm `gian`): khai báo `past {ago, code}`, còn `glsl` chỉ để vẽ hình nhỏ. `Render` chạy riêng sau các hiệu ứng thường. Phải truyền `t` tăng dần, nhảy quá 0,3 giây thì quên khung cũ.
+- `js/audio.js` (`Studio.Sound`): khử ồn bằng AudioWorklet nạp từ link `data:` (link `blob:` hỏng khi mở bằng `file://`), chỉnh âm, đo LUFS, chặn đỉnh, ghi WAV. Clip có `dn`, `eq [3 số]`, `fi`, `fo`. `P.loud` đưa về -14 LUFS lúc xuất.
+- `js/plus.js`: giao diện của các phần trên, tách cảnh, bản xem nhẹ (`m.proxy`, IndexedDB `proxy:<id>`, chỉ dùng để xem). `P.marks` điểm đánh dấu, `c.ramp = 'tay'` với `c.rv` là đường tốc độ tự vẽ, `c.aim [[giây, x, y, 1]]` căn khung theo người.
+- `js/effects/them.js`: 45 hiệu ứng thêm và nhóm `net` (Làm rõ).
+- Kiểm tra: `node tests/video.cjs thư-mục <job>`, job ghep, dot3, nhe, theo. Trang Ảnh: `node tests/photo.cjs thư-mục mau`.

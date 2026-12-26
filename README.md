@@ -17,7 +17,8 @@ Web sửa ảnh và dựng video cá nhân: lấy màu từ video mẫu, hiệu 
 - **Chỉnh, Cắt:** 10 thanh chỉnh, 7 tỉ lệ khung, xoay, lật, nghiêng, phóng to.
 - **Tách nền:** tự tách người hoặc vật, nền trong suốt, mờ, màu, ảnh khác, viền quanh người, chữ nằm sau người, xuất PNG.
 - **Cọ, Chọn, Lớp, Mặt:** xoá vật thừa rồi lấp nền, đóng dấu, vá, làm sáng, tối, nét, mờ từng chỗ; chọn theo vùng, theo màu, theo người; nhiều lớp với hơn 12 kiểu hoà trộn; làm mịn da, sáng mắt, trắng răng, đánh son. Có đường cong và chỉnh phối cảnh.
-- **Hiệu ứng:** 53 hiệu ứng cho ảnh, 67 cho video, chia 8 nhóm, chồng nhiều lớp, đổi thứ tự.
+- **Hiệu ứng:** 92 hiệu ứng cho ảnh, 122 cho video, chia 10 nhóm, chồng nhiều lớp, đổi thứ tự.
+- **Màu kiểu DaVinci (cả hai trang):** bốn bánh xe màu, chỉnh riêng một màu hoặc một vùng. Trang Video có thêm biểu đồ đo màu.
 - **Chữ:** 71 font đủ dấu tiếng Việt chia nhóm, tải thêm font của bạn, 32 kiểu (chuyển màu, viền đôi, khối 3D, neon, rỗng ruột, nền từng dòng), tô màu nhấn từng từ, lưu kiểu riêng.
 - **Tiêu đề động (Video):** 29 mẫu cho vlog, điện ảnh, TikTok, YouTube, thể thao; 25 kiểu hiện ra, kể cả từng từ và từng chữ cái.
 - **Preset:** 8 bộ phối sẵn, lưu công thức riêng, sao lưu ra file.
@@ -27,10 +28,17 @@ Web sửa ảnh và dựng video cá nhân: lấy màu từ video mẫu, hiệu 
 1. Bấm **Video**, chọn nhiều clip và ảnh cùng lúc.
 2. Chọn một kiểu trong 20 kiểu (vlog, Reels, velocity, phim du lịch, phòng gym, đám cưới, bán hàng, nhảy...), bấm **Tự dựng**.
 3. Chỉnh lại nếu muốn: cắt, dời, đổi tốc độ, 71 kiểu chuyển cảnh, chữ chuyển động, phụ đề, nhạc, màu theo mẫu.
-4. **Xuất video** ra MP4.
+4. **Xuất video** ra MP4 từ 540p tới 4K, 24 đến 60 hình mỗi giây, H.264 hoặc H.265, hoặc chỉ lấy tiếng.
 
 **Công cụ thêm:**
 - **Tách người (tab Clip hoặc Chèn):** làm mờ, đổi màu, trắng đen hay thay nền sau lưng người, xoá hẳn nền của clip chèn, viền quanh người, làm mịn da. Chữ có nút **Nằm sau người**. Lần đầu tải thêm khoảng 10 MB, clip dài thì phải đợi.
+- **Hiệu ứng quanh người (tab Clip):** viền sáng, neon, lửa, tia điện, khói, phân thân, hào quang, tan thành hạt... Hiệu ứng riêng của clip áp được chỉ vào nền hoặc chỉ vào người.
+- **Tự căn khung theo người:** quay ngang đổi sang dọc mà người vẫn ở giữa.
+- **Tốc độ tự vẽ, quay chậm mượt:** kéo đường nhanh chậm, chọn "Vẽ thêm khung" để hết giật khi quay chậm. Phần làm mượt chỉ thấy ở video xuất ra.
+- **Lớp chèn:** 16 kiểu hoà trộn, mặt nạ hình (tròn, tim, sao, chia đôi...), mốc chuyển động. Chữ và vùng che cũng đặt được mốc.
+- **Tiếng:** khử ồn, chỉnh trầm, giữa, trong, to nhỏ dần cho từng clip, tách tiếng khỏi hình. Lúc xuất tự đưa âm lượng về mức mạng xã hội.
+- **Dòng thời gian:** hiện sóng âm, kéo thì hút vào mép và nhịp nhạc (giữ Alt để tắt), đánh dấu, cắt đôi cả lớp chèn và chữ, tách clip dài thành từng cảnh. Phím: cách phát, S cắt, M đánh dấu, J, K, L.
+- **Clip nặng:** cuối tab Tự dựng có nút tạo bản xem nhẹ và chọn độ nét lúc xem.
 - **Bám theo vật:** chữ, hình chèn, vùng che đi theo vật bạn bấm vào.
 - **Che mặt, biển số (tab Chèn):** tự tìm và che mọi khuôn mặt, hoặc tự đặt vùng che. Luôn xem lại hết video trước khi đăng.
 - **Chống rung, tự cân màu, chép kiểu cho mọi clip** ở tab Clip.

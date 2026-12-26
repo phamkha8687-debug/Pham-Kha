@@ -4,7 +4,7 @@ const { GL, Match, Text, Detect, UI, Layers, Tools } = Studio, { $, el, clone, c
 
 const RATIOS = [['0', 'Gốc'], ['1', '1:1'], ['0.8', '4:5'], ['0.5625', '9:16'], ['0.75', '3:4'], ['1.3333', '4:3'], ['1.7778', '16:9']];
 const TABS = [['mau', 'Mẫu'], ['tach', 'Tách nền'], ['ve', 'Cọ'], ['chon', 'Chọn'], ['mat', 'Mặt'], ['lop', 'Lớp'], ['chinh', 'Chỉnh'], ['cat', 'Cắt'], ['fx', 'Hiệu ứng'], ['chu', 'Chữ'], ['preset', 'Preset']];
-const blank = () => ({ match: { ref: null, strength: 85, skin: 65 }, adjust: {}, hsl: {}, tone: { cs: '#1d4f91', cm: '#808080', ch: '#ffb066', ks: 0, km: 0, kh: 0 }, curve: {}, cube: null, effects: [], texts: [], layers: [], face: null, pts: null, crop: { ratio: '0', zoom: 0, x: 0, y: 0, turn: 0, angle: 0, flip: false, px: 0, py: 0 } });
+const blank = () => ({ match: { ref: null, strength: 85, skin: 65 }, adjust: {}, hsl: {}, tone: { cs: '#1d4f91', cm: '#808080', ch: '#ffb066', ks: 0, km: 0, kh: 0 }, curve: {}, pro: null, cube: null, effects: [], texts: [], layers: [], face: null, pts: null, crop: { ratio: '0', zoom: 0, x: 0, y: 0, turn: 0, angle: 0, flip: false, px: 0, py: 0 } });
 
 let S = blank(), photo = null, orig = null, photoStats = null, photoName = 'anh', tab = 'mau', sel = -1, comparing = false;
 let hist = [], redo = [], last = JSON.stringify(S), refFrames = [], refPick = -1, busy = '', lutCache = {}, baseCache = {}, clear = false;
@@ -50,7 +50,7 @@ function recipe(extra) {
   const m = S.match; let lut = null;
   if (m.ref) { const key = JSON.stringify(m.ref); if (lutCache.key !== key || lutCache.s !== photoStats) lutCache = { key, s: photoStats, lut: Match.lut(photoStats, m.ref) }; lut = lutCache.lut; }
   const adjust = {}; for (const [id] of ADJ) adjust[id] = (S.adjust[id] || 0) / 100;
-  return { match: { lut, strength: m.strength / 100, skin: m.skin / 100 }, adjust, hsl: S.hsl, tone: S.tone, curve: S.curve, cube: S.cube, effects: S.effects, ...extra };
+  return { match: { lut, strength: m.strength / 100, skin: m.skin / 100 }, adjust, hsl: S.hsl, tone: S.tone, curve: S.curve, pro: S.pro, cube: S.cube, effects: S.effects, ...extra };
 }
 async function compose(target, long) {
   await Promise.all(S.texts.map(Text.load));
@@ -144,9 +144,9 @@ const PANELS = {
   chinh(p) {
     p.append(h2('Chỉnh ánh sáng và màu'), btn('Tự cân sáng và màu', () => { S.adjust = UI.autoAdjust(base(150)); commit(); panel(); draw(); toast('Đã cân. Kéo thanh để chỉnh lại theo ý bạn.'); }, 'main'));
     UI.adjust(p, () => S.adjust);
-    p.append(h2('Đường cong')); UI.curves(p, () => S.curve ||= {}, base(150)); UI.grade(p, S);
+    p.append(h2('Đường cong')); UI.curves(p, () => S.curve ||= {}, base(150)); UI.grade(p, S); Studio.Grade.panel(p, () => S, cb => { toast('Bấm vào màu cần chỉnh trên hình.'); $('#stage').addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); const v = $('#view'), r = v.getBoundingClientRect(), d = v.getContext('2d').getImageData(clamp((e.clientX - r.left) / r.width * v.width | 0, 0, v.width - 1), clamp((e.clientY - r.top) / r.height * v.height | 0, 0, v.height - 1), 1, 1).data; cb('#' + [0, 1, 2].map(i => d[i].toString(16).padStart(2, '0')).join('')); }, { capture: true, once: true }); });
     p.append(h2('Bảng màu .cube'), S.cube ? el('div', { className: 'item' }, btn(S.cube.name, () => {}), btn('Bỏ', () => { S.cube = null; commit(); panel(); draw(); })) : hint('Dùng được file LUT .cube của Photoshop, Premiere, DaVinci.'), ...(S.cube ? [slider('Độ đậm', () => S.cube.k, v => S.cube.k = v, { min: 0, def: 80 })] : []), filePick(S.cube ? 'Đổi file .cube' : 'Chọn file .cube', '.cube', async f => { if (!f) return; try { const q = { id: 'a' + Date.now().toString(36), name: f.name.replace(/\.cube$/i, '').slice(0, 30), k: 80 }; Studio.Cubes.set(q.id, Studio.readCube(await f.text())); S.cube = q; commit(); panel(); draw(); } catch (e) { toast(e.message); } }));
-    p.append(btn('Đặt lại', () => { const b = blank(); for (const k of ['adjust', 'hsl', 'tone', 'curve', 'cube']) S[k] = b[k]; commit(); panel(); draw(); }));
+    p.append(btn('Đặt lại', () => { const b = blank(); for (const k of ['adjust', 'hsl', 'tone', 'curve', 'pro', 'cube']) S[k] = b[k]; commit(); panel(); draw(); }));
   },
   cat(p) {
     const c = S.crop, r = el('div', { className: 'row chips' });
@@ -169,9 +169,9 @@ const PANELS = {
   },
   preset(p) {
     UI.presets(p, { small: base(150), recipe, stats: photoStats, texts: true,
-      applyLook: l => { S.adjust = { ...l.adjust }; S.hsl = {}; S.curve = {}; S.tone = blank().tone; S.effects = lookFx(l); if (l.match) { S.match.ref = l.match; refFrames = []; } },
-      applyMine: d => { S.match = d.match; S.adjust = d.adjust; S.hsl = d.hsl || {}; S.curve = d.curve || {}; S.tone = d.tone || blank().tone; S.effects = d.effects; if (d.texts.length) S.texts = d.texts; refFrames = []; sel = -1; },
-      current: t => ({ match: S.match, adjust: S.adjust, hsl: S.hsl, tone: S.tone, curve: S.curve, effects: S.effects, texts: t ? S.texts : [] }) });
+      applyLook: l => { S.adjust = { ...l.adjust }; S.hsl = {}; S.curve = {}; S.pro = null; S.tone = blank().tone; S.effects = lookFx(l); if (l.match) { S.match.ref = l.match; refFrames = []; } },
+      applyMine: d => { S.match = d.match; S.adjust = d.adjust; S.hsl = d.hsl || {}; S.curve = d.curve || {}; S.pro = d.pro || null; S.tone = d.tone || blank().tone; S.effects = d.effects; if (d.texts.length) S.texts = d.texts; refFrames = []; sel = -1; },
+      current: t => ({ match: S.match, adjust: S.adjust, hsl: S.hsl, tone: S.tone, curve: S.curve, pro: S.pro, effects: S.effects, texts: t ? S.texts : [] }) });
   },
 };
 function panel() {

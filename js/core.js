@@ -106,6 +106,8 @@ Studio.GL = (() => {
     const p = [...pts].sort((a, b) => a[0] - b[0]), n = p.length, out = new Float32Array(256); if (n < 2) return out.map((_, i) => i / 255); const d = [], m = []; for (let i = 0; i < n - 1; i++) d.push((p[i + 1][1] - p[i][1]) / Math.max(1e-4, p[i + 1][0] - p[i][0])); for (let i = 0; i < n; i++) m.push(!i ? d[0] : i === n - 1 ? d[n - 2] : d[i - 1] * d[i] <= 0 ? 0 : 2 / (1 / d[i - 1] + 1 / d[i]));
     for (let i = 0, k = 0; i < 256; i++) { const x = i / 255; if (x <= p[0][0]) { out[i] = p[0][1]; continue; } if (x >= p[n - 1][0]) { out[i] = p[n - 1][1]; continue; } while (x > p[k + 1][0]) k++; const h = p[k + 1][0] - p[k][0], t = (x - p[k][0]) / h, a = t * t, b = a * t; out[i] = Math.min(1, Math.max(0, (2 * b - 3 * a + 1) * p[k][1] + (b - 2 * a + t) * h * m[k] + (3 * a - 2 * b) * p[k + 1][1] + (b - a) * h * m[k + 1])); } return out;
   }
+  /* Công thức này không đổi gì thì khỏi qua card đồ hoạ */
+  const idle = r => !(r.match?.lut && r.match.strength > 0) && !Object.values(r.adjust || {}).some(v => v) && !bent(r.curve) && !Object.values(r.hsl || {}).some(q => q.some(v => v)) && !(r.tone && (r.tone.ks || r.tone.km || r.tone.kh)) && !(r.pro && Studio.Grade?.active(r.pro)) && !(r.cube?.k && Studio.Cubes.get(r.cube.id)) && !(r.effects || []).some(e => !e.off && Studio.findEffect(e.id));
   const flat = q => !q || q.length === 2 && !q[0][0] && !q[0][1] && q[1][0] === 1 && q[1][1] === 1, bent = c => c && ['rgb', 'r', 'g', 'b'].some(k => !flat(c[k]));
   const COPY = HEAD + `void main(){ outColor=vec4(src(vUv),1.); }`;
 
@@ -181,6 +183,7 @@ Studio.GL = (() => {
     if (bent(recipe.curve)) { const c = recipe.curve, key = JSON.stringify([c.rgb, c.r, c.g, c.b]); if (curveKey !== key) { const line = [[0, 0], [1, 1]], all = spline(c.rgb || line), d = new Float32Array(1024); ['r', 'g', 'b'].forEach((k, j) => { const q = spline(c[k] || line); for (let i = 0; i < 256; i++) d[i * 4 + j] = all[Math.round(q[i] * 255)]; }); gl.activeTexture(gl.TEXTURE5); curveTex ||= makeTex(gl.LINEAR); gl.bindTexture(gl.TEXTURE_2D, curveTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, 256, 1, 0, gl.RGBA, gl.FLOAT, d); curveKey = key; } passes.push(['#curve', CURVE, {}]); }
     if (recipe.hsl && Object.values(recipe.hsl).some(q => q.some(v => v))) passes.push(['#hsl', HSL, { band: new Float32Array([0, 1, 2, 3, 4, 5, 6, 7].flatMap(i => (recipe.hsl[i] || [0, 0, 0]).map(v => v / 100))) }]);
     { const o = recipe.tone; if (o && (o.ks || o.km || o.kh)) passes.push(['#tone', TONE, { cs: hex(o.cs), cm: hex(o.cm), ch: hex(o.ch), ks: o.ks / 100, km: o.km / 100, kh: o.kh / 100 }]); }
+    for (const [k, f, u] of recipe.pro ? Studio.Grade?.passes(recipe.pro) || [] : []) passes.push([k, HEAD + OKLAB + f, u]);
     { const q = recipe.cube, d = q && Studio.Cubes.get(q.id); if (d && q.k) { if (cubeId !== q.id) { cubeTex ||= gl.createTexture(); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_3D, cubeTex); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_3D, k, v); gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA16F, d.size, d.size, d.size, 0, gl.RGBA, gl.FLOAT, d.data); cubeId = q.id; } passes.push(['#cube', CUBE, { k_: q.k / 100, n_: d.size }]); } }
     for (const e of recipe.effects || []) {
       const def = Studio.findEffect(e.id); if (!def || e.off) continue;
@@ -255,5 +258,5 @@ Studio.GL = (() => {
     for (const k in uni) { const v = uni[k]; if (typeof v === 'string') gl.uniform3fv(loc(k), hex(v)); else if (Array.isArray(v)) gl['uniform' + v.length + 'fv'](loc(k), v); else gl.uniform1f(loc(k), v); } gl.drawArrays(gl.TRIANGLES, 0, 3); gl.activeTexture(gl.TEXTURE0); return canvas;
   }
   const maxSide = () => { if (!canvas) init(); return gl.getParameter(gl.MAX_TEXTURE_SIZE); };
-  return { render, mix, key, run, spline, bent, maxSide };
+  return { render, idle, view: () => canvas, mix, key, run, spline, bent, maxSide };
 })();

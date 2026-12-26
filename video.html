@@ -31,14 +31,16 @@
   </aside>
   <section id="time" hidden aria-label="Dòng thời gian">
     <div id="bar"></div>
-    <div id="tl" tabindex="0" aria-label="Kéo ngang để tua"><div id="track"></div></div><i id="head"></i>
+    <div id="tl" tabindex="0" aria-label="Kéo ngang để tua"><div id="track"></div><i id="snap" hidden></i></div><i id="head"></i>
   </section>
 </main>
 <dialog id="dlg">
   <form method="dialog">
     <h2>Xuất video</h2>
-    <label>Cỡ hình<select id="dim"><option value="1080">1080p, đăng mạng đẹp</option><option value="720">720p, nhẹ và nhanh hơn</option><option value="540">540p, bản nháp xem thử</option></select></label>
-    <label>Độ mượt<select id="fps"><option value="30">30 hình mỗi giây</option><option value="60">60 hình mỗi giây, xuất lâu gấp đôi</option></select></label>
+    <label>Cỡ hình<select id="dim"><option value="1080">1080p, đăng mạng đẹp</option><option value="1440">2K</option><option value="2160">4K, cần máy mạnh</option><option value="720">720p, nhẹ và nhanh hơn</option><option value="540">540p, bản nháp xem thử</option></select></label>
+    <label>Độ mượt<select id="fps"><option value="30">30 hình mỗi giây</option><option value="60">60 hình mỗi giây, xuất lâu gấp đôi</option><option value="24">24 hình mỗi giây, kiểu phim</option><option value="25">25 hình mỗi giây</option></select></label>
+    <label>Chất lượng<select id="rich"><option value="1">Vừa đủ đăng mạng</option><option value="1.8">Cao, file nặng gần gấp đôi</option><option value="0.55">Nhẹ, gửi tin nhắn</option></select></label>
+    <label>Kiểu file<select id="kieu"><option value="avc">MP4 H.264, máy nào cũng mở được</option><option value="hevc">MP4 H.265, nhẹ hơn</option><option value="wav">Chỉ lấy tiếng (WAV)</option></select></label>
     <p class="hint" id="info"></p>
     <div class="acts"><button value="no">Đóng</button><button value="ok" id="dosave" class="main">Bắt đầu xuất</button></div>
   </form>
@@ -51,6 +53,7 @@
 </dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="js/core.js"></script>
+<script src="js/grade.js"></script>
 <script src="js/ort.js"></script>
 <script src="js/ai.js"></script>
 <script src="js/fonts.js"></script>
@@ -63,6 +66,7 @@
 <script src="js/effects/bien-dang.js"></script>
 <script src="js/effects/chuyen-dong.js"></script>
 <script src="js/effects/moi.js"></script>
+<script src="js/effects/them.js"></script>
 <script src="js/looks.js"></script>
 <script src="js/titles.js"></script>
 <script src="js/ui.js"></script>
@@ -79,12 +83,15 @@
 <script src="js/face.js"></script>
 <script src="js/cut.js"></script>
 <script src="js/track.js"></script>
+<script src="js/fuse.js"></script>
+<script src="js/audio.js"></script>
 <script src="js/render.js"></script>
 <script src="js/auto.js"></script>
 <script src="js/templates.js"></script>
 <script src="js/mimic.js"></script>
 <script src="js/export.js"></script>
 <script src="js/pro.js"></script>
+<script src="js/plus.js"></script>
 <script src="js/hoi.js"></script>
 <script src="js/video.js"></script>
 </body>
