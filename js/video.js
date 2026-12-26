@@ -215,7 +215,9 @@ async function setSong(kind, id, file) { pause(); P.music.tempo = 1; if (!(kind 
 async function likeSong(id) { const q = Studio.Listen.tune(id, P.music.like); toast('Đang soạn theo nhịp của mẫu…'); P.music.env = P.music.like.env; await setSong('synth', q.id); P.music.from = q.from; beatGrid(); commit(); panel(); }
 
 /* ---------- Nhái video mẫu ---------- */
-let style = null, styles = []; const mim = { nhac: 'mau', voice: false, file: null };
+let style = null, styles = []; const mim = { nhac: 'mau', voice: false, chu: true, file: null };
+/* Chữ đọc được trong mẫu, đặt đúng chỗ, đúng lúc. Dòng bị xoá trắng thì bỏ qua */
+const mauTexts = () => (style?.texts || []).filter(x => x.text.trim() && !x.off).map(({ t, len, conf, off, ...o }) => ({ ...Auto.textAt({ line: 115, ...o }, t, Math.max(.2, len)), mau: true }));
 const stylesReady = DB.get('kv', 'styles').then(l => { styles = l || []; if (!P.clips.length && !busy) panel(); }).catch(() => {});
 const saveStyles = () => DB.put('kv', 'styles', styles).catch(() => toast('Máy không đủ chỗ để lưu mẫu. Bạn vẫn dùng được trong lần này.'));
 async function learn(f) {
@@ -238,11 +240,21 @@ async function copyStyle() {
     else if (ear) { const q = Studio.Listen.tune(Studio.Listen.rank(ear)[0].id, ear); Object.assign(m, q, { env: ear.env, vol: 70 }); }
     else m.id = [...Synth.TRACKS].sort((a, b) => Math.abs(a.bpm - (style.bpm || 100)) - Math.abs(b.bpm - (style.bpm || 100)))[0].id;
     if (ear && !(how === 'mau' && file)) hits = await Studio.Listen.place(ear, Auto.uid);
-    P.music = m; await loadSong(file); if (how === 'toi' && song && ear) { const b = 60 / song.bpm; m.from = song.first + Math.ceil(ear.first / b) * b - ear.first; beatGrid(); } P.clips = r.clips; P.texts = P.texts.filter(x => x.keep && !x.sub); P.sfx = hits; P.ratio = style.ratio; P.bars = style.bars; P.fade = style.fade; P.pulse = 0; P.voice = 100; P.autoSfx = !(how === 'mau' && file) && !hits.length;
+    P.music = m; await loadSong(file); if (how === 'toi' && song && ear) { const b = 60 / song.bpm; m.from = song.first + Math.ceil(ear.first / b) * b - ear.first; beatGrid(); } P.clips = r.clips; P.texts = [...P.texts.filter(x => x.keep && !x.sub && !x.mau), ...(mim.chu ? mauTexts() : [])]; P.sfx = hits; P.ratio = style.ratio; P.bars = style.bars; P.fade = style.fade; P.pulse = 0; P.voice = 100; P.autoSfx = !(how === 'mau' && file) && !hits.length;
     P.fx = { match: { ref: clone(style.ref), strength: 85, skin: 65 }, adjust: {}, effects: style.effects.filter(e => Studio.findEffect(e.id)).map(e => ({ id: e.id, params: defaults(Studio.findEffect(e.id), e.params) })) };
     refFrames = []; cur = txt = null; t = 0; busy = ''; commit(); follow(); panel(); $('#panel').scrollTop = 0; draw(); toast(`Xong: ${P.clips.length} cảnh, ${fmt(L.T)}, đúng nhịp của mẫu.` + (hits.length ? ` Đã đặt ${hits.length} tiếng động đúng chỗ như mẫu.` : '') + (r.unused ? ` Còn ${r.unused} clip chưa dùng.` : r.repeat ? ' Có clip lặp lại, thêm clip sẽ đẹp hơn.' : ''));
   } catch (e) { busy = ''; console.error(e); panel(); toast('Không dựng được: ' + e.message); }
 }
+/* Danh sách chữ đọc được: sửa thành lời của mình trước khi dựng */
+let chuMo = true;
+function chuMau() {
+  const l = style.texts; if (!l) return [hint('Mẫu này học từ trước nên chưa đọc chữ. Chọn lại video mẫu để web đọc.')]; if (!l.length) return [hint('Không thấy chữ nào được chèn trong mẫu.')];
+  const c = el('input', { type: 'checkbox', checked: mim.chu }), d = el('details', { className: 'fold', open: chuMo }), body = el('div'); c.onchange = () => { mim.chu = c.checked; d.hidden = !mim.chu; }; d.hidden = !mim.chu; d.ontoggle = () => { chuMo = d.open; };
+  d.append(el('summary', { textContent: `Chữ trong mẫu (${l.length})` }), body); body.append(hint('Sửa thành lời của bạn. Web giữ nguyên chỗ đứng, lúc hiện, màu và font gần giống. Để trống thì bỏ dòng đó.'));
+  for (const x of l) { const i = el('textarea', { value: x.text, rows: x.text.split('\n').length, maxLength: 200, ariaLabel: 'Chữ lúc ' + fmt(x.t) }); i.oninput = () => { x.text = i.value; clearTimeout(chuT); chuT = setTimeout(saveStyles, 600); }; body.append(el('label', { className: 'field' }, el('span', { textContent: `${fmt(x.t)} đến ${fmt(x.t + x.len)}, font ${x.font}` + (x.conf < .85 ? ', có thể đọc sai' : '') }), i)); }
+  return [el('label', { className: 'check' }, c, 'Chép cả chữ của mẫu'), d];
+}
+let chuT = 0;
 function mimicPanel(p) {
   p.append(h2('Nhái video mẫu')); const box = el('div', { className: 'mim' });
   if (style) {
@@ -252,9 +264,9 @@ function mimicPanel(p) {
     const how = () => mim.nhac === 'mau' && !style.hasMusic ? 'giong' : mim.nhac; box.append(el('span', { className: 'hint', textContent: 'Phần tiếng' }), choices([...(style.hasMusic ? [['mau', 'Tiếng của mẫu']] : []), ['giong', 'Web soạn giống mẫu'], ['toi', 'Nhạc của tôi'], ['khong', 'Không nhạc']], how, v => { mim.nhac = v; setTimeout(panel); }));
     if (how() === 'giong') { const e = style.ear, top = e && Studio.Listen.rank(e)[0]; box.append(hint(top ? `Gần nhất là "${top.name}". Web soạn lại ở ${Math.round(e.bpm)} nhịp${e.drop != null ? `, bùng nổ ở giây ${e.drop.toFixed(1)}` : ''}${e.hits.length ? `, kèm ${e.hits.length} tiếng động như mẫu` : ''}. Không dính bản quyền.` : 'Web chọn bài có sẵn gần nhịp nhất.')); }
     if (how() === 'toi') box.append(filePick(mim.file ? 'Đổi bài: ' + mim.file.name.slice(0, 30) : 'Chọn bài nhạc', 'audio/*,.mp3,.m4a,.wav,.aac,.ogg', f => { if (f) { mim.file = f; panel(); } }), hint('Web chỉnh bài của bạn nhanh chậm một chút cho khớp nhịp mẫu, giọng hát không bị méo.'));
-    box.append(ck('Giữ tiếng trong clip của tôi', 'voice'));
+    box.append(ck('Giữ tiếng trong clip của tôi', 'voice')); box.append(...chuMau());
     box.append(P.clips.length ? btn('Dựng giống mẫu', copyStyle, 'main big') : filePick('Chọn clip và ảnh của tôi', 'video/*,image/*', start, 'btn main', true)); if (style.hasMusic) box.append(hint('Nhạc trong mẫu thuộc về người khác, đăng lên có thể bị tắt tiếng. Muốn an toàn thì chọn "Web soạn giống mẫu".')); p.append(box, filePick('Đổi video mẫu khác', 'video/*', learn));
-  } else p.append(hint('Đưa một video bạn thích vào. Web đo từng chỗ cắt, chuyển cảnh, màu và nhạc, rồi lắp clip của bạn vào y như vậy.'), filePick('Chọn video mẫu', 'video/*', learn, 'btn main'));
+  } else p.append(hint('Đưa một video bạn thích vào. Web đo từng chỗ cắt, chuyển cảnh, màu, chữ và nhạc, rồi lắp clip của bạn vào y như vậy.'), filePick('Chọn video mẫu', 'video/*', learn, 'btn main'));
   const old = styles.filter(q => q !== style); if (old.length) { p.append(h2('Mẫu đã học')); for (const q of old) p.append(el('div', { className: 'item' }, btn(`${q.name}  (${q.shots.length} cảnh)`, () => { style = q; panel(); $('#panel').scrollTop = 0; }), btn('Xoá', () => { styles = styles.filter(z => z !== q); DB.del('kv', 'style:' + q.id).catch(() => {}); saveStyles(); panel(); }))); }
 }
 

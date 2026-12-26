@@ -51,7 +51,9 @@ Web sửa ảnh và dựng video cá nhân: lấy màu từ video mẫu, hiệu 
 
 **Hỏi Claude:** nút trên đầu trang mở Claude với câu hỏi viết sẵn, gắn đúng repo này. Cần đăng nhập Claude và còn gói có Claude Code. Phần còn lại của web không cần.
 
-**Nhái video mẫu:** tab **Tự dựng → Chọn video mẫu**, đợi web xem xong rồi chọn clip và ảnh của bạn. Web đo từng chỗ cắt, chuyển cảnh, màu, hiệu ứng và nhạc của mẫu, rồi lắp clip của bạn vào đúng khuôn đó. Mẫu đã học được lưu lại để dùng lần sau. Web không đọc được chữ và font trong mẫu; hiệu ứng lạ thì thay bằng kiểu gần nhất hoặc cắt thẳng. Nhạc của mẫu thuộc về người khác, đăng lên có thể bị tắt tiếng.
+**Nhái video mẫu:** tab **Tự dựng → Chọn video mẫu**, đợi web xem xong rồi chọn clip và ảnh của bạn. Web đo từng chỗ cắt, chuyển cảnh, màu, hiệu ứng và nhạc của mẫu, rồi lắp clip của bạn vào đúng khuôn đó. Mẫu đã học được lưu lại để dùng lần sau. Hiệu ứng lạ thì thay bằng kiểu gần nhất hoặc cắt thẳng. Nhạc của mẫu thuộc về người khác, đăng lên có thể bị tắt tiếng.
+
+**Đọc chữ trong mẫu:** web tìm chữ được chèn trong mẫu, đọc lời, đo chỗ đứng, lúc hiện và mất, màu, viền, nền, cách chữ vào, rồi chọn font giống nhất trong các font có sẵn. Mở mục **Chữ trong mẫu** để sửa thành lời của bạn trước khi dựng. Bỏ tích **Chép cả chữ của mẫu** nếu không muốn lấy chữ. Chữ quá nhỏ, quá bay bướm hoặc bị che thì có thể đọc sai; biển hiệu đứng yên trong cảnh có thể bị nhận nhầm là chữ chèn.
 
 **Nhái phần tiếng:** web nghe mẫu để đo nhịp, tông, chỗ to nhỏ, chỗ bùng nổ và tiếng động chèn thêm. Sau đó chọn một trong bốn cách: dùng tiếng của mẫu, để web soạn bài gần giống, dùng nhạc của bạn (tự chỉnh cho khớp nhịp mẫu) hoặc không nhạc. Bài web soạn giống về thể loại, nhịp và không khí, không phải giai điệu của mẫu. Muốn đổi thì vào tab **Nhạc**, mục **Gần nhạc của mẫu nhất**.
 
