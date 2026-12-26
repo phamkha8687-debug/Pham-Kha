@@ -140,7 +140,7 @@ Studio.Render = (() => {
     const n = Math.ceil(L.T * 10) + 2, v = new Float32Array(n), full = P.music.vol / 100; const talk = new Uint8Array(n);
     if (P.music.duck) for (const o of L.items) { const m = media.get(o.c.m); if (!m || o.c.vol < 45 || P.voice < 30) continue; for (const [a, b] of Studio.Media.speech(m)) { const s = Math.max(a, o.c.in), e = Math.min(b, o.c.out); if (e > s) for (let i = Math.floor(outOf(o, s) * 10) - 1; i <= outOf(o, e) * 10 + 2; i++) if (i >= 0 && i < n) talk[i] = 1; } }
     if (P.music.duck) for (const q of P.sfx) if (q.voice) for (let i = Math.max(0, Math.floor(q.t * 10) - 1); i <= (q.t + (q.len || 1)) * 10 + 2 && i < n; i++) talk[i] = 1;
-    let g = talk[0] ? .28 : 1; for (let i = 0; i < n; i++) { const to = talk[i] ? .28 : 1; g += (to - g) * (to < g ? .5 : .16); v[i] = full * g * clamp((L.T - i / 10) / 1.5, 0, 1) * clamp(i / 3 + .2, 0, 1); }
+    let g = talk[0] ? .28 : 1; for (let i = 0; i < n; i++) { const to = talk[i] ? .28 : 1; g += (to - g) * (to < g ? .5 : .16); v[i] = full * g * (P.music.env && !P.music.flat ? P.music.env[Math.min(P.music.env.length - 1, Math.round(i / 2.5))] : 1) * clamp((L.T - i / 10) / 1.5, 0, 1) * clamp(i / 3 + .2, 0, 1); }
     return v;
   }
   function sounds(P, L) { // tiếng động: tự theo chuyển cảnh + do người dùng thêm

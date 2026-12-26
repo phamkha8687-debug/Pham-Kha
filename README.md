@@ -45,13 +45,15 @@ Web sửa ảnh và dựng video cá nhân: lấy màu từ video mẫu, hiệu 
 - **Tiện ích (cuối tab Tự dựng):** lưu ảnh bìa, khung canh chữ cho TikTok, lưu file dự án để mở ở máy khác.
 - **Chèn:** video nhỏ ở góc, cảnh minh hoạ, logo, xoá phông xanh.
 - **Clip:** tốc độ lên xuống, mốc chuyển động, đóng băng, tua ngược, 14 kiểu máy quay.
-- **Nhạc:** 20 bài có sẵn, khoảng 70 tiếng động, tải tiếng riêng, thu âm lời đọc, 12 kiểu đổi giọng.
+- **Nhạc:** 38 bài có sẵn chia theo nhóm, 97 tiếng động, chỉnh nhanh chậm bài của bạn mà giữ giọng, tải tiếng riêng, thu âm lời đọc, 12 kiểu đổi giọng.
 - **Hiệu ứng → Một đoạn:** hiệu ứng chỉ chạy vài giây, hoặc rải theo nhịp nhạc.
 - **Màu:** chỉnh từng dải màu, đường cong, nhuộm vùng tối và sáng, mở file `.cube`.
 
 **Hỏi Claude:** nút trên đầu trang mở Claude với câu hỏi viết sẵn, gắn đúng repo này. Cần đăng nhập Claude và còn gói có Claude Code. Phần còn lại của web không cần.
 
 **Nhái video mẫu:** tab **Tự dựng → Chọn video mẫu**, đợi web xem xong rồi chọn clip và ảnh của bạn. Web đo từng chỗ cắt, chuyển cảnh, màu, hiệu ứng và nhạc của mẫu, rồi lắp clip của bạn vào đúng khuôn đó. Mẫu đã học được lưu lại để dùng lần sau. Web không đọc được chữ và font trong mẫu; hiệu ứng lạ thì thay bằng kiểu gần nhất hoặc cắt thẳng. Nhạc của mẫu thuộc về người khác, đăng lên có thể bị tắt tiếng.
+
+**Nhái phần tiếng:** web nghe mẫu để đo nhịp, tông, chỗ to nhỏ, chỗ bùng nổ và tiếng động chèn thêm. Sau đó chọn một trong bốn cách: dùng tiếng của mẫu, để web soạn bài gần giống, dùng nhạc của bạn (tự chỉnh cho khớp nhịp mẫu) hoặc không nhạc. Bài web soạn giống về thể loại, nhịp và không khí, không phải giai điệu của mẫu. Muốn đổi thì vào tab **Nhạc**, mục **Gần nhạc của mẫu nhất**.
 
 **Phụ đề tự động:** tab **Chữ → Tự nghe và viết phụ đề**. Web nghe tiếng Việt ngay trên máy, viết thành chữ, từ đang nói sáng lên. Lần đầu tải bộ nghe khoảng 80 MB. Tên riêng, tiếng Anh hoặc chỗ ồn có thể sai, sửa trong danh sách ngay bên dưới. Tải được file `.srt` để đăng YouTube.
 

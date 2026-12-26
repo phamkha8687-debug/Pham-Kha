@@ -83,11 +83,11 @@ Studio.Mimic = (() => {
   }
 
   function wav(buf) { const n = buf.length, c = 2, d = new DataView(new ArrayBuffer(44 + n * 4)), s = (o, t) => [...t].forEach((q, i) => d.setUint8(o + i, q.charCodeAt(0))); s(0, 'RIFF'); d.setUint32(4, 36 + n * 4, true); s(8, 'WAVEfmt '); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, c, true); d.setUint32(24, buf.sampleRate, true); d.setUint32(28, buf.sampleRate * 4, true); d.setUint16(32, 4, true); d.setUint16(34, 16, true); s(36, 'data'); d.setUint32(40, n * 4, true); const L = buf.getChannelData(0), R = buf.getChannelData(1); for (let i = 0; i < n; i++) { d.setInt16(44 + i * 4, Math.max(-1, Math.min(1, L[i])) * 32767, true); d.setInt16(46 + i * 4, Math.max(-1, Math.min(1, R[i])) * 32767, true); } return d.buffer; }
-  async function sound(file, dur, name) {
+  async function sound(file, dur, name, cuts) {
     try {
       const inp = Media.open(file), v = await inp.getPrimaryVideoTrack(), a = await inp.getPrimaryAudioTrack(); if (!a || !await a.canDecode()) return null; const t0 = await v?.getFirstTimestamp?.() || 0, c = new OfflineAudioContext(2, Math.ceil(dur * 44100), 44100); let peak = 0;
       for await (const { buffer, timestamp } of new Mediabunny.AudioBufferSink(a).buffers(t0, t0 + dur)) { const s = c.createBufferSource(), at = timestamp - t0; s.buffer = buffer; s.connect(c.destination); s.start(Math.max(0, at), Math.max(0, -at)); }
-      const b = await c.startRendering(); for (const q of b.getChannelData(0)) peak = Math.max(peak, Math.abs(q)); if (peak < .01) return null; return { file: new File([wav(b)], name + '.wav', { type: 'audio/wav' }), ...Media.beats(b) };
+      const b = await c.startRendering(); for (const q of b.getChannelData(0)) peak = Math.max(peak, Math.abs(q)); if (peak < .01) return null; return { file: new File([wav(b)], name + '.wav', { type: 'audio/wav' }), ear: await Studio.Listen.look(b, cuts).catch(e => (console.warn(e), null)), ...Media.beats(b) };
     } catch (e) { console.warn('Không đọc được tiếng của mẫu', e); return null; }
   }
 
@@ -96,10 +96,10 @@ Studio.Mimic = (() => {
     const R = await read(file, p => say('Đang xem từng khung hình', p * .7), stopped); if (!R) return null; if (R.F.length < 8) throw new Error('Video mẫu ngắn quá.');
     say('Đang tìm chỗ cắt', .72); await new Promise(r => setTimeout(r, 20)); const cs = cuts(R), end = R.dur, shots = [];
     [{ t: 0, id: 'none', d: 0 }, ...cs].forEach((c, i, all) => { const n = all[i + 1], e = n ? n.t : end; shots.push({ t: +c.t.toFixed(3), len: +(e - c.t).toFixed(3), tr: c.id, d: +c.d.toFixed(3), move: move(R, c.t + c.d / 2 + .03, e - (n?.d || 0) / 2 - .06) }); });
-    say('Đang lấy màu', .8); const fr = await Match.frames(file, 11, () => {}), info = Detect.run(fr), ref = Match.stats(Detect.trim(fr)); say('Đang nghe nhạc', .92); const name = (file.name || 'Mẫu').replace(/\.[^.]+$/, '').slice(0, 40), a = await sound(file, R.dur, name), r = Math.log(R.W / R.H), last = light(R.F[R.F.length - 1]);
+    say('Đang lấy màu', .8); const fr = await Match.frames(file, 11, () => {}), info = Detect.run(fr), ref = Match.stats(Detect.trim(fr)); say('Đang nghe nhạc', .92); const name = (file.name || 'Mẫu').replace(/\.[^.]+$/, '').slice(0, 40), a = await sound(file, R.dur, name, cs.map(c => c.t)), r = Math.log(R.W / R.H), last = light(R.F[R.F.length - 1]);
     const round = o => JSON.parse(JSON.stringify(o), (_, v) => typeof v === 'number' ? +v.toFixed(4) : v), strip = Media.canvas(Math.min(12, shots.length) * 60, 60 * 1.3), x = strip.getContext('2d'), q = pen(R.w, R.h), many = Math.min(12, shots.length);
     for (let i = 0; i < many; i++) { const s = shots[Math.floor(i * shots.length / many)], k = Math.max(0, R.T.findIndex(t => t >= s.t + s.len / 2)), d = q.x.createImageData(R.w, R.h), f = R.F[k]; for (let a = 0, b = 0; a < f.length; a += 3, b += 4) { d.data[b] = f[a]; d.data[b + 1] = f[a + 1]; d.data[b + 2] = f[a + 2]; d.data[b + 3] = 255; } q.x.putImageData(d, 0, 0); const z = Math.max(58 / R.w, 78 / R.h), W = 58 / z, H = 78 / z; x.drawImage(q.c, (R.w - W) / 2, (R.h - H) / 2, W, H, i * 60, 0, 58, 78); }
-    return { name, dur: R.dur, cut: R.dur >= (R.F.length > 10 ? MAX - 1 : 1e9), ratio: Object.keys(RATIO).sort((p, q) => Math.abs(Math.log(RATIO[p]) - r) - Math.abs(Math.log(RATIO[q]) - r))[0], bars: info.bars.tb > .05, effects: info.found.filter(f => f.id !== 'filmborder' || info.bars.tb <= .05), ref: round(ref), shots, fade: last < .04, bpm: a?.bpm || null, music: a?.file || null, strip: strip.toDataURL('image/jpeg', .8) };
+    return { name, dur: R.dur, cut: R.dur >= (R.F.length > 10 ? MAX - 1 : 1e9), ratio: Object.keys(RATIO).sort((p, q) => Math.abs(Math.log(RATIO[p]) - r) - Math.abs(Math.log(RATIO[q]) - r))[0], bars: info.bars.tb > .05, effects: info.found.filter(f => f.id !== 'filmborder' || info.bars.tb <= .05), ref: round(ref), shots, fade: last < .04, bpm: a?.ear?.bpm || a?.bpm || null, ear: a?.ear || null, music: a?.file || null, strip: strip.toDataURL('image/jpeg', .8) };
   }
 
   /* Lắp clip của người dùng vào khuôn: mỗi cảnh dài đúng như mẫu */

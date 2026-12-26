@@ -30,7 +30,7 @@ Studio.Synth = (() => {
   async function music(id) {
     if (cache.has(id)) return cache.get(id);
     const job = (async () => {
-      const k = TRACKS.find(t => t.id === id), beat = 60 / k.bpm, bars = 8, len = bars * 4 * beat, r = rig(len * 2 + .1), { c } = r; // dựng 2 vòng, lấy vòng sau để đuôi âm nối liền
+      const [bid, tempo, up] = id.split('~'), k0 = TRACKS.find(t => t.id === bid), sh = +up || 0, k = { ...k0, bpm: +tempo || k0.bpm, prog: k0.prog.map(c => c.map(n => n + sh)), scale: k0.scale.map(n => n + sh) }, beat = 60 / k.bpm, bars = 8, len = bars * 4 * beat, r = rig(len * 2 + .1), { c } = r; // dựng 2 vòng, lấy vòng sau để đuôi âm nối liền
       const master = c.createDynamicsCompressor(); master.connect(c.destination); const drum = c.createGain(); drum.connect(master); const mus = c.createGain(); mus.connect(master);
       const dl = c.createDelay(1), fb = c.createGain(), wet = c.createGain(); dl.delayTime.value = beat * .75; fb.gain.value = .32; wet.gain.value = .22; mus.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(wet); wet.connect(master);
       let rnd = 0; const R = () => (rnd = rnd * 16807 % 2147483647) / 2147483647;
