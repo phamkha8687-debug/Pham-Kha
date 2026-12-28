@@ -63,7 +63,7 @@ Web sửa ảnh và dựng video cá nhân: lấy màu từ video mẫu, hiệu 
 
 **Chưa có clip vẫn xem được công cụ:** bấm tab nào cũng thấy món trong đó, bấm một món là chạy thử trên cảnh mẫu. Bấm **Thay bằng clip của tôi** thì những gì đã thử được giữ lại.
 
-**Nhái video mẫu:** tab **Tự dựng → Chọn video mẫu**, đợi web xem xong rồi chọn clip và ảnh của bạn. Web đo từng chỗ cắt, chuyển cảnh, màu, hiệu ứng và nhạc của mẫu, rồi lắp clip của bạn vào đúng khuôn đó. Mẫu đã học được lưu lại để dùng lần sau. Hiệu ứng lạ thì thay bằng kiểu gần nhất hoặc cắt thẳng. Nhạc của mẫu thuộc về người khác, đăng lên có thể bị tắt tiếng.
+**Nhái video mẫu:** tab **Tự dựng → Chọn video mẫu**, đợi web xem xong rồi chọn clip và ảnh của bạn. Web đo từng chỗ cắt, chuyển cảnh, chữ và nhạc của mẫu, rồi lắp clip của bạn vào đúng khuôn đó. Màu clip giữ nguyên, thích màu của mẫu thì vào tab **Màu** bấm **Lấy màu của "tên mẫu"**. Mẫu đã học được lưu lại để dùng lần sau. Hiệu ứng lạ thì thay bằng kiểu gần nhất hoặc cắt thẳng. Nhạc của mẫu thuộc về người khác, đăng lên có thể bị tắt tiếng.
 
 **Đọc chữ trong mẫu:** web tìm chữ được chèn trong mẫu, đọc lời, đo chỗ đứng, lúc hiện và mất, màu, viền, nền, cách chữ vào, rồi chọn font giống nhất trong các font có sẵn. Mở mục **Chữ trong mẫu** để sửa thành lời của bạn trước khi dựng. Bỏ tích **Chép cả chữ của mẫu** nếu không muốn lấy chữ. Chữ quá nhỏ, quá bay bướm hoặc bị che thì có thể đọc sai; biển hiệu đứng yên trong cảnh có thể bị nhận nhầm là chữ chèn.
 
