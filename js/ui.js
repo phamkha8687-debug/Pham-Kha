@@ -8,18 +8,43 @@ Studio.UI = (() => {
 
   let toastT; function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 4500); }
   Studio.onEffectError = k => toast(`Hiệu ứng "${Studio.findEffect(k)?.name || k}" bị lỗi nên được bỏ qua.`);
-  const btn = (text, onclick, cls = '') => el('button', { type: 'button', textContent: text, onclick, className: cls });
+  /* Biểu tượng nét 24x24. Nút tự lấy biểu tượng theo ký tự đứng đầu (GLYPH) hoặc theo đúng tên nút (NAMED) */
+  const ICON = {
+    play: '<path class="f" d="M7 4.5v15l12.5-7.5z"/>', pause: '<path class="f" d="M6.5 4.5h4v15h-4zM13.5 4.5h4v15h-4z"/>', stop: '<path class="f" d="M6 6h12v12H6z"/>', rec: '<circle class="f" cx="12" cy="12" r="6.5"/>',
+    undo: '<path d="M8 5 4 9l4 4M4 9h10a5.5 5.5 0 0 1 0 11h-4"/>', redo: '<path d="m16 5 4 4-4 4M20 9H10a5.5 5.5 0 0 0 0 11h4"/>',
+    split: '<circle cx="6" cy="6.5" r="2.7"/><circle cx="6" cy="17.5" r="2.7"/><path d="M20 5 8.3 16M20 19 8.3 8"/>', trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>', ripple: '<path d="M20 5v14M16 12H4M8.5 7.5 4 12l4.5 4.5"/>',
+    copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5.5 15H4V4h11v1.5"/>', mark: '<path d="M6 21V4h12l-3 4.5 3 4.5H6"/>', left: '<path d="M19 12H5M11 6l-6 6 6 6"/>', right: '<path d="M5 12h14M13 6l6 6-6 6"/>', up: '<path d="M12 19V5M6 11l6-6 6 6"/>',
+    zoomout: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8M7.7 10.5h5.6"/>', zoomin: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8M7.7 10.5h5.6M10.5 7.7v5.6"/>', back: '<path d="m15 5-7 7 7 7"/>', plus: '<path d="M12 5v14M5 12h14"/>', x: '<path d="m6 6 12 12M18 6 6 18"/>',
+    eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.8"/>', eyeoff: '<path d="M9.5 5.9a9 9 0 0 1 2.5-.4c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-2.9 3.7M6.2 7.4A16.5 16.5 0 0 0 2.5 12S6 18.5 12 18.5a9 9 0 0 0 4.4-1.2M4 4l16 16"/>',
+    upload: '<path d="M12 15V4M7 9l5-5 5 5M5 20h14"/>', download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>', nw: '<path d="M17 17 7 7M7 15V7h8"/>', ne: '<path d="M7 17 17 7M9 7h8v8"/>', sw: '<path d="M17 7 7 17M7 9v8h8"/>', se: '<path d="m7 7 10 10M17 9v8H9"/>', trans: '<path class="f" d="M4 6v12l7-6zM20 6v12l-7-6z"/>',
+    star: '<path d="m11 4 1.9 5.6L18.5 11.5l-5.6 1.9L11 19l-1.9-5.6L3.5 11.5l5.6-1.9ZM19 3v4M17 5h4"/>', film: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7.5 5v14M16.5 5v14M3 12h4.5M16.5 12H21"/>', type: '<path d="M5 8V5h14v3M12 5v14M9 19h6"/>', layers: '<path d="m12 4 9 5-9 5-9-5ZM3.5 14.5 12 19l8.5-4.5"/>',
+    music: '<path d="M9 18V6l11-2v12"/><circle cx="6.3" cy="18" r="2.7"/><circle cx="17.3" cy="16" r="2.7"/>', wand: '<path d="M4 20 14.5 9.5M17.5 3v5M15 5.5h5M20 12v3M18.5 13.5h3M9 4v3M7.5 5.5h3"/>', drop: '<path d="M12 3s6.5 6.6 6.5 11.2a6.5 6.5 0 0 1-13 0C5.5 9.6 12 3 12 3Z"/>',
+    image: '<rect x="3" y="4.5" width="18" height="15" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 18 5.5-5 3.5 3 2.5-2.5L20.5 18"/>', person: '<circle cx="12" cy="8" r="4"/><path d="M4 20.5c0-4 3.5-6.5 8-6.5s8 2.5 8 6.5"/>', brush: '<path d="m14.5 4.5 5 5L10 19l-5.5.5L5 14ZM12 7l5 5"/>', select: '<path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M11 4h2M11 20h2M4 11v2M20 11v2"/>',
+    face: '<circle cx="12" cy="12" r="8.5"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5v.5M15 9.5v.5"/>', sliders: '<path d="M4 7h8M17 7h3M4 17h3M12 17h8"/><circle cx="14.5" cy="7" r="2.5"/><circle cx="9.5" cy="17" r="2.5"/>', crop: '<path d="M7 2.5V17h14.5M2.5 7H17v14.5"/>', save: '<path d="M6.5 4h11v16.5L12 16l-5.5 4.5Z"/>' };
+  const GLYPH = { '‹': 'back', '+': 'plus', '▶': 'play', '■': 'stop', '●': 'rec', '○': 'eyeoff', '×': 'x', '↑': 'up', '◆': 'trans', '↖': 'nw', '↗': 'ne', '↙': 'sw', '↘': 'se' }, NAMED = { 'Nhân đôi': 'copy', 'Xoá': 'trash', 'Thêm chữ': 'plus', 'Thêm clip hoặc ảnh': 'plus', 'Chọn video mẫu': 'upload', 'Chọn nhạc của bạn': 'upload', 'Chọn âm thanh tôi thích': 'music', 'Chọn video hoặc ảnh mẫu': 'upload', 'Lưu về máy': 'download', 'Tả ý tưởng của tôi': 'brush', 'Tự dựng': 'star', 'Tự dựng lại': 'star', 'Tự cân sáng và màu từng clip': 'star', 'Tự cân sáng và màu': 'star' };
+  const icon = k => { const s = document.createElement('span'); s.innerHTML = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`; return s.firstChild; };
+  /* Trả về [biểu tượng hoặc không, chữ còn lại] */
+  const face = text => { const g = GLYPH[text[0]]; return g && (text.length === 1 || /^\s/.test(text.slice(1))) ? [icon(g), text.slice(1).trim()] : [NAMED[text] ? icon(NAMED[text]) : null, text]; };
+  const btn = (text, onclick, cls = '') => el('button', { type: 'button', onclick, className: cls }, ...face(text).filter(Boolean));
   const h2 = t => el('h2', { textContent: t }), hint = t => el('p', { className: 'hint', textContent: t });
+  /* Tô phần đã kéo của thanh, tính từ mốc zero */
+  function track(r, zero = +r.min) { const f = v => (v - r.min) / (r.max - r.min); r.style.setProperty('--v', f(+r.value)); r.style.setProperty('--o', f(zero)); r.classList.toggle('two', zero > +r.min); }
   function slider(name, get, set, { min = -100, max = 100, step, def = 0, after, unit = '' } = {}) {
     step ??= max - min <= 10 ? .01 : 1;
-    const out = el('output'), show = () => out.textContent = +(+get()).toFixed(2) + unit;
+    const out = el('output', { title: 'Bấm để gõ số, kéo ngang để đổi' }), zero = min < 0 && max > 0 ? 0 : min; let box;
     const r = el('input', { type: 'range', min, max, step, ariaLabel: name, title: 'Bấm đúp để về mặc định' }); r.value = get();
+    const show = () => { const v = +(+get()).toFixed(2); if (!box) out.textContent = v + unit; out.classList.toggle('mod', Math.abs(v - def) > 1e-6); track(r, zero); };
     r.oninput = () => { set(+r.value); show(); (after || hooks.draw)(); }; r.onchange = () => hooks.commit();
     r.ondblclick = () => { r.value = def; r.oninput(); hooks.commit(); }; show();
+    /* Ô số: bấm để gõ, kéo ngang để tăng giảm */
+    const put = v => { r.value = v; r.oninput(); }, type = () => { box = el('input', { type: 'text', inputMode: 'decimal', value: +(+get()).toFixed(2), ariaLabel: name + ', gõ số' }); out.replaceChildren(box); box.focus(); box.select(); let done = false;
+      const end = ok => { if (done) return; done = true; const v = parseFloat(box.value.replace(',', '.')); box = null; if (ok && isFinite(v)) { put(clamp(v, min, max)); hooks.commit(); } show(); }; box.onblur = () => end(true); box.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); end(true); } else if (e.key === 'Escape') end(false); }; };
+    out.onclick = e => { e.preventDefault(); if (!box && !out.moved) type(); };
+    out.onpointerdown = e => { if (box) return; const x0 = e.clientX, v0 = +get(), px = (max - min) / 200; out.moved = false; out.setPointerCapture(e.pointerId); out.onpointermove = m => { const d = m.clientX - x0; if (!out.moved && Math.abs(d) < 4) return; out.moved = true; put(clamp(v0 + d * px, min, max)); }; out.onpointerup = out.onpointercancel = () => { out.onpointermove = out.onpointerup = out.onpointercancel = null; if (out.moved) hooks.commit(); }; };
     return el('label', { className: 'sl' }, el('span', { textContent: name }), r, out);
   }
   function color(name, get, set) { const i = el('input', { type: 'color', value: get() }); i.oninput = () => { set(i.value); hooks.draw(); }; i.onchange = () => hooks.commit(); return el('label', { className: 'col' }, name, i); }
-  function filePick(text, accept, fn, cls = 'btn', multiple = false) { const i = el('input', { type: 'file', accept, hidden: true, multiple }); i.onchange = () => { fn(multiple ? [...i.files] : i.files[0]); i.value = ''; }; return el('label', { className: cls, tabIndex: 0 }, text, i); }
+  function filePick(text, accept, fn, cls = 'btn', multiple = false) { const i = el('input', { type: 'file', accept, hidden: true, multiple }); i.onchange = () => { fn(multiple ? [...i.files] : i.files[0]); i.value = ''; }; return el('label', { className: cls, tabIndex: 0 }, ...face(text), i); }
   /* Hàng nút chọn một: list = [[giá trị, tên]] */
   function choices(list, get, set, cls = 'row chips') {
     const r = el('div', { className: cls });
@@ -52,7 +77,7 @@ Studio.UI = (() => {
     p.append(tabs, cv, el('div', { className: 'row chips' }, ...PRE.map(([n, v]) => btn(n, () => { get()[chan] = clone(v); paint(); hooks.commit(); hooks.draw(); }))), hint('Bấm vào đường để thêm điểm, kéo để uốn. Kéo điểm ra ngoài khung để bỏ.')); paint();
   }
 
-  /* Đo ảnh rồi đề nghị thông số cân sáng và màu. Trả về các thanh chỉnh (-100..100) */
+  /* Đo ảnh rồi đề nghị thông số cân sáng và màu. Trả về các thanh chỉnh (-100..1) */
   function autoAdjust(img) {
     const s = document.createElement('canvas'); s.width = s.height = 128; const y = s.getContext('2d', { willReadFrequently: true }); y.drawImage(img, 0, 0, 128, 128); const d = y.getImageData(0, 0, 128, 128).data, l = [], m = [0, 0, 0]; let n = 0, sat = 0;
     for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 128) continue; const [r, g, b] = [d[i] / 255, d[i + 1] / 255, d[i + 2] / 255], L = r * .21 + g * .72 + b * .07, hi = Math.max(r, g, b), lo = Math.min(r, g, b); l.push(L); if (L > .15 && L < .92 && hi - lo < .28) { m[0] += r; m[1] += g; m[2] += b; n++; } sat += hi ? (hi - lo) / hi : 0; } if (!l.length) return {};
@@ -80,10 +105,10 @@ Studio.UI = (() => {
     if (list.length) p.append(h2('Đang dùng'));
     list.forEach((e, i) => {
       const def = Studio.findEffect(e.id); if (!def) return;
-      const mini = (t, label, fn, dis) => { const b = btn(t, fn, 'mini'); b.ariaLabel = b.title = label; b.disabled = !!dis; return b; };
+      const mini = (t, label, fn, dis) => { const b = btn(t, fn, 'mini'); b.ariaLabel = b.title = label; b.disabled = !!dis; if (!t) b.append(icon('eye')); return b; };
       const box = el('div', { className: 'fx' }, el('div', {}, el('b', { textContent: def.name }),
         mini('↑', 'Đưa lên trước', () => { list.splice(i - 1, 0, list.splice(i, 1)[0]); again(); }, !i),
-        mini(e.off ? 'Bật' : 'Tắt', 'Bật hoặc tắt', () => { e.off = !e.off; again(); }), mini('Xoá', 'Xoá hiệu ứng', () => { list.splice(i, 1); again(); })));
+        mini(e.off ? '○' : '', e.off ? 'Bật hiệu ứng' : 'Tắt hiệu ứng', () => { e.off = !e.off; again(); }), mini('×', 'Xoá hiệu ứng', () => { list.splice(i, 1); again(); })));
       if (!e.off) for (const q of def.params) box.append(q.type === 'color' ? color(q.name, () => e.params[q.id], v => e.params[q.id] = v) : slider(q.name, () => e.params[q.id], v => e.params[q.id] = v, q));
       p.append(box);
     });
@@ -260,5 +285,5 @@ Studio.UI = (() => {
   /* Phím Enter cho các nhãn chọn file */
   addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('label[tabindex]')) { e.preventDefault(); e.target.click(); } });
 
-  return { cleanPreset, hooks, $, el, clone, clamp, ADJ, toast, btn, h2, hint, slider, color, filePick, choices, adjust, grade, curves, autoAdjust, thumbs, stopThumbs, defaults, lookFx, effects, transitions, textControls, titles, emoji, textStage, presets, download };
+  return { icon, track, cleanPreset, hooks, $, el, clone, clamp, ADJ, toast, btn, h2, hint, slider, color, filePick, choices, adjust, grade, curves, autoAdjust, thumbs, stopThumbs, defaults, lookFx, effects, transitions, textControls, titles, emoji, textStage, presets, download };
 })();

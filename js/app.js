@@ -3,7 +3,7 @@
 const { GL, Match, Text, Detect, UI, Layers, Tools } = Studio, { $, el, clone, clamp, ADJ, toast, btn, h2, hint, slider, filePick, defaults, lookFx, download } = UI;
 
 const RATIOS = [['0', 'Gốc'], ['1', '1:1'], ['0.8', '4:5'], ['0.5625', '9:16'], ['0.75', '3:4'], ['1.3333', '4:3'], ['1.7778', '16:9']];
-const TABS = [['mau', 'Mẫu'], ['tach', 'Tách nền'], ['ve', 'Cọ'], ['chon', 'Chọn'], ['mat', 'Mặt'], ['lop', 'Lớp'], ['chinh', 'Chỉnh'], ['cat', 'Cắt'], ['fx', 'Hiệu ứng'], ['chu', 'Chữ'], ['preset', 'Preset']];
+const TABS = [['mau', 'Mẫu', 'image'], ['tach', 'Tách nền', 'person'], ['ve', 'Cọ', 'brush'], ['chon', 'Chọn', 'select'], ['mat', 'Mặt', 'face'], ['lop', 'Lớp', 'layers'], ['chinh', 'Chỉnh', 'sliders'], ['cat', 'Cắt', 'crop'], ['fx', 'Hiệu ứng', 'wand'], ['chu', 'Chữ', 'type'], ['preset', 'Preset', 'save']];
 const blank = () => ({ match: { ref: null, strength: 85, skin: 65 }, adjust: {}, hsl: {}, tone: { cs: '#1d4f91', cm: '#808080', ch: '#ffb066', ks: 0, km: 0, kh: 0 }, curve: {}, pro: null, cube: null, effects: [], texts: [], layers: [], face: null, pts: null, crop: { ratio: '0', zoom: 0, x: 0, y: 0, turn: 0, angle: 0, flip: false, px: 0, py: 0 } });
 
 let S = blank(), photo = null, orig = null, photoStats = null, photoName = 'anh', tab = 'mau', sel = -1, comparing = false;
@@ -189,7 +189,8 @@ function panel() {
   p.scrollTop = same ? y : 0;
   [...$('#tabs').children].forEach(b => b.setAttribute('aria-selected', b.dataset.t === tab));
 }
-for (const [id, name] of TABS) { const b = btn(name, () => { tab = id; if (!/^(giu|bo)$/.test(tools.T.tool) || !/^(tach|lop)$/.test(id)) tools.T.tool = ''; panel(); cursor(); draw(); }); b.dataset.t = id; b.setAttribute('role', 'tab'); $('#tabs').append(b); }
+$('#zout').replaceChildren(Studio.UI.icon('zoomout')); $('#zin').replaceChildren(Studio.UI.icon('zoomin'));
+for (const [id, name, ic] of TABS) { const b = btn(name, () => { tab = id; if (!/^(giu|bo)$/.test(tools.T.tool) || !/^(tach|lop)$/.test(id)) tools.T.tool = ''; panel(); cursor(); draw(); }); b.dataset.t = id; b.replaceChildren(Studio.UI.icon(ic), name); b.setAttribute('role', 'tab'); $('#tabs').append(b); }
 
 /* ---------- Lưu ảnh ---------- */
 $('#save').onclick = () => {
