@@ -40,7 +40,7 @@
     <h2>Xuất video</h2>
     <label>Cỡ hình<select id="dim"><option value="1080">1080p, đăng mạng đẹp</option><option value="1440">2K</option><option value="2160">4K, cần máy mạnh</option><option value="720">720p, nhẹ và nhanh hơn</option><option value="540">540p, bản nháp xem thử</option></select></label>
     <label>Độ mượt<select id="fps"><option value="30">30 hình mỗi giây</option><option value="60">60 hình mỗi giây, xuất lâu gấp đôi</option><option value="24">24 hình mỗi giây, kiểu phim</option><option value="25">25 hình mỗi giây</option></select></label>
-    <label>Chất lượng<select id="rich"><option value="1">Vừa đủ đăng mạng</option><option value="1.8">Cao, file nặng gần gấp đôi</option><option value="0.55">Nhẹ, gửi tin nhắn</option></select></label>
+    <label>Chất lượng<select id="rich"><option value="0">Nét như clip gốc</option><option value="1.8">Cao</option><option value="1">Vừa đủ đăng mạng, file nhẹ hơn</option><option value="0.55">Nhẹ, gửi tin nhắn</option></select></label>
     <label>Kiểu file<select id="kieu"><option value="avc">MP4 H.264, máy nào cũng mở được</option><option value="hevc">MP4 H.265, nhẹ hơn</option><option value="wav">Chỉ lấy tiếng (WAV)</option></select></label>
     <p class="hint" id="info"></p>
     <div class="acts"><button value="no">Đóng</button><button value="ok" id="dosave" class="main">Bắt đầu xuất</button></div>
@@ -90,6 +90,7 @@
 <script src="js/auto.js"></script>
 <script src="js/templates.js"></script>
 <script src="js/dien.js"></script>
+<script src="js/khung.js"></script>
 <script src="js/du-bo.js"></script>
 <script src="js/listen.js"></script>
 <script src="js/doc.js"></script>

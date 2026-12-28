@@ -113,6 +113,6 @@ Studio.Pro = A => {
   }
   const opener = () => filePick('Mở file dự án', '.khastudio', unpack, 'btn');
   /* Mở lại mặt nạ và số đo rung đã cất */
-  async function restore() { for (const id of A.media.keys()) try { const c = await A.DB.get('files', 'cut:' + id), v = await A.DB.get('files', 'move:' + id); if (c) await Cut.unpack(id, c); if (v) Track.unpack(id, JSON.parse(await v.text())); } catch (e) { console.warn(e); } }
+  async function restore() { for (const id of A.media.keys()) try { const c = await A.DB.get('files', 'cut:' + id), v = await A.DB.get('files', 'move:' + id); if (c) await Cut.unpack(id, c); const o = await A.DB.get('files', 'cut:' + id + '#vat'); if (o) await Cut.unpack(id + '#vat', o); if (v) Track.unpack(id, JSON.parse(await v.text())); } catch (e) { console.warn(e); } }
   return { bind, people, steady, track, behind, masks, mask, spans, colour, autoAll, extra, opener, restore, missing, cutOut, showGuide, calm: () => { waiting = null; $('#stage').classList.remove('aim'); } };
 };

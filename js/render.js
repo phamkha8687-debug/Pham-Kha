@@ -76,7 +76,7 @@ Studio.Render = (() => {
     if (bd && !k.key && !k.mask) { x.fillStyle = k.borderColor; path(bd); x.fill(); } if (R) { path(0); x.clip(); } if (k.flip) x.scale(-1, 1); x.imageSmoothingQuality = 'high'; x.globalCompositeOperation = k.blend || 'source-over'; x.drawImage(img, -w / 2, -h / 2, w, h); x.restore();
   }
   /* Hiệu ứng chỉ chạy trong một đoạn: tự lớn dần lúc vào và nhỏ dần lúc ra */
-  const ranged = (P, t) => (P.fxr || []).filter(f => t >= f.start && t < f.start + f.len).map(f => { const e = clamp(Math.min((t - f.start) / .12, (f.start + f.len - t) / .12), 0, 1), q = f.params; return [{ id: f.fx, params: 'amount' in q ? { ...q, amount: q.amount * e } : q }, t - f.start, f.id]; });
+  const ranged = (P, t) => (P.fxr || []).filter(f => t >= f.start && t < f.start + f.len).map(f => { const e = Studio.findEffect(f.fx)?.hard ? 1 : clamp(Math.min((t - f.start) / .12, (f.start + f.len - t) / .12), 0, 1), q = f.params; return [{ id: f.fx, params: 'amount' in q ? { ...q, amount: q.amount * e } : q }, t - f.start, f.id]; });
 
   /* Hiệu ứng nhớ khung cũ chạy riêng, sau các hiệu ứng thường */
   const flat = l => l.filter(e => !Fuse.isPast(e)), olds = (img, l, key, t, W, H, at) => { for (const e of l || []) if (Fuse.isPast(e) && !e.off) img = Fuse.past(img, e, key, t, W, H, at); return img; };
@@ -119,6 +119,9 @@ Studio.Render = (() => {
         const man = pad('giu', W, H), z = man.getContext('2d'); z.setTransform(1, 0, 0, 1, 0, 0); z.globalAlpha = 1; z.globalCompositeOperation = 'source-over'; z.clearRect(0, 0, W, H); z.drawImage(ga, 0, 0); z.globalCompositeOperation = 'destination-in'; z.drawImage(mk, 0, 0); z.globalCompositeOperation = 'source-over';
         const e = Math.sin(Math.PI * clamp((p - .1) / (tr.hold - .1), 0, 1)); if (e > .05) y.drawImage(Fuse.aura(mix, man, { id: 'dien', k: 75 * e, c1: '#ff9a2e', c2: '#fff0b8' }, t, W, H, 'giu'), 0, 0);
         y.globalAlpha = 1 - clamp((p - tr.hold - .08) / .25, 0, 1); y.drawImage(man, 0, 0); y.globalAlpha = 1; } }
+      if (tr.chu && p > 0) { const mk = person(B); if (mk) { // chủ thể của cảnh mới vào trước, nền cũ còn nguyên
+        const man = pad('giu', W, H), z = man.getContext('2d'); z.setTransform(1, 0, 0, 1, 0, 0); z.globalAlpha = 1; z.globalCompositeOperation = 'source-over'; z.clearRect(0, 0, W, H); z.drawImage(gb, 0, 0); z.globalCompositeOperation = 'destination-in'; z.drawImage(mk, 0, 0); z.globalCompositeOperation = 'source-over';
+        y.drawImage(ga, 0, 0); y.drawImage(man, 0, tr.chu === 'len' ? (1 - Math.min(1, p / .5)) ** 2 * H * .9 : 0); } }
       const fx = [...(tr.fx?.(p) || []), ...flat(P.fx.effects)]; x.drawImage(fx.length ? GL.render(mix, recipe(P, null, fx, true), t) : mix, 0, 0);
     }
     if (P.fx.effects.some(Fuse.isPast)) x.drawImage(olds(out, P.fx.effects, 'g', t, W, H), 0, 0);
@@ -129,7 +132,9 @@ Studio.Render = (() => {
       if (f) { const mk = place('sau', f[0], f[1], f[2], o, t, W, H, punch, m, true); man = pad('nguoi', W, H); const y = man.getContext('2d'); y.globalCompositeOperation = 'source-over'; y.clearRect(0, 0, W, H); y.drawImage(out, 0, 0); y.globalCompositeOperation = 'destination-in'; y.drawImage(mk, 0, 0); y.globalCompositeOperation = 'source-over'; }
       back.forEach(word); if (man) x.drawImage(man, 0, 0); }
     for (const o of overAt(L, t)) { const m = media.get(o.c.m); if (o.c.track) { const go = drift(L, t, o.c, W, H, media); if (!go) continue; o.go = o.c.track.grow ? go : [go[0], go[1], 1]; } else o.go = null; if (m) over(P, x, o, frame(o, srcTime(o, t, m)), t, W, H, m); }
-    for (const [e, at, id] of ranged(P, t)) x.drawImage(Fuse.isPast(e) ? Fuse.past(out, e, 'f' + id, t, W, H, at) : GL.render(out, { effects: [e] }, at), 0, 0);
+    for (const [e, at, id] of ranged(P, t)) { if (Studio.findEffect(e.id)?.who) { const o = act.length > 1 && clamp((t - act[1].start) / Math.max(.001, act[1].tr), 0, 1) < .5 ? act[0] : act[act.length - 1], mk = person(o); if (mk) { // chỉ nháy phần người hoặc vật chính
+        const c = pad('nhay', W, H), z = c.getContext('2d'); z.globalCompositeOperation = 'source-over'; z.clearRect(0, 0, W, H); z.drawImage(mk, 0, 0); z.globalCompositeOperation = 'source-in'; z.drawImage(GL.render(out, { effects: [e] }, at), 0, 0); z.globalCompositeOperation = 'source-over'; x.drawImage(c, 0, 0); continue; } }
+      x.drawImage(Fuse.isPast(e) ? Fuse.past(out, e, 'f' + id, t, W, H, at) : GL.render(out, { effects: [e] }, at), 0, 0); }
     if (P.bass) { const k = Studio.Bass.at(Studio.Render.low, t + (P.music.from || 0)) * P.bass; if (k > .04) { const c = Fuse.copy('bass', out, W, H), n = Math.floor(t * 30), h = q => { const v = Math.sin(n * 127.1 + q * 311.7) * 43758.5; return (v - Math.floor(v)) * 2 - 1; }, s = 1 + .07 * k, a = h(3) * .012 * k; x.save(); x.translate(W / 2 + h(1) * .02 * k * W, H / 2 + h(2) * .02 * k * W); x.rotate(a); x.scale(s, s); x.drawImage(c, -W / 2, -H / 2, W, H); x.restore(); } }
     if (P.bars) { const h = Math.round(W > H ? (H - W / 2.35) / 2 : H * .09); if (h > 0) { x.fillStyle = '#000'; x.fillRect(0, 0, W, h); x.fillRect(0, H - h, W, h); } }
     for (const s of on) if (!s.behind) word(s);

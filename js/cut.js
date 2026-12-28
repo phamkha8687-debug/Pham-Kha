@@ -23,6 +23,17 @@ Studio.Cut = (() => {
     }
     if (!seen && !stop()) throw new Error('Không thấy người trong đoạn này.'); return !stop();
   }
+  /* Không có người thì lấy vật nổi bật nhất. Cất riêng ở khoá "<id>#vat", chỉ dùng cho chuyển cảnh và hiệu ứng quanh chủ thể */
+  const vat = m => m.id + '#vat';
+  async function thing(m, a, b) {
+    const at = []; for await (const [c, t] of frames(m, a, b, 1 / Math.max(.45, b - a), 480)) { const s = await Ai.subject(c, { max: 256 }).catch(() => null); if (s) { let n = 0; for (const v of s.a) if (v > 127) n++; n /= s.a.length; if (n > .012 && n < .62) { const o = new Uint8Array(s.a.length * 2); for (let i = 0; i < s.a.length; i++) o[i * 2] = s.a[i]; at.push([t, o, s.w, s.h]); } } if (at.length > 1) break; }
+    if (!at.length) throw new Error('Không thấy vật nào nổi bật.'); const [, , w, h] = at[0], d = data.get(vat(m)) || { w, h, fps: FPS, at: new Map() }; for (let i = Math.floor(a * FPS); i <= Math.ceil(b * FPS); i++) { const q = [...at].sort((x, y) => Math.abs(x[0] * FPS - i) - Math.abs(y[0] * FPS - i))[0]; d.at.set(i, q[1]); } data.set(vat(m), d);
+  }
+  /* Mặt nạ người trong đoạn chiếm bao nhiêu phần khung hình (lấy lúc lớn nhất) */
+  const area = (m, a, b) => { const d = data.get(m.id); let top = 0; if (d) for (const [i, o] of d.at) if (!d.fps || i >= a * FPS - 1 && i <= b * FPS + 1) { let n = 0; for (let k = 0; k < o.length; k += 2) if (o[k] > 127) n++; top = Math.max(top, n / (o.length / 2)); } return top; };
+  /* Đoạn này đã xem rồi mà không có gì để tách */
+  const blank = (m, a, b) => { const d = data.get(m.id); if (d?.fps) { d.none ||= new Set(); for (let i = Math.floor(a * FPS) - 1; i <= Math.ceil(b * FPS) + 1; i++) d.none.add(i); } };
+  const ready = (m, a, b) => [m.id, vat(m)].some(id => { const d = data.get(id); return d && (!d.fps || [a, (a + b) / 2, b].every(t => [0, 1, -1].some(k => d.at.has(Math.round(t * FPS) + k)))); }), who = (m, t) => { const d = data.get(vat(m)), i = Math.round(t * FPS); if (d && [0, -1, 1].some(k => d.at.has(i + k))) return find({ id: vat(m) }, t); return data.get(m.id)?.none?.has(i) ? null : find(m, t); };
   function find(m, t) { const d = data.get(m.id); if (!d) return null; if (!d.fps) { const o = d.at.get(0); return [d, o, o, 0]; } const p = t * d.fps, i = Math.floor(p), near = i => { for (let k = 0; k < 7; k++) { const q = d.at.get(i - k) || d.at.get(i + k); if (q) return q; } return null; }, a = near(i), b = near(i + 1); return a && b ? [d, a, b, p - i] : null; }
 
   const CODE = `
@@ -41,7 +52,7 @@ Studio.Cut = (() => {
   const MODE = { nen: 0, mau: 1, anh: 2, trong: 3 }, pads = {}, dot = Ai.canvas(2, 2);
   /* Xử lý hình của một clip trước khi đặt vào khung. f = [hình, rộng, cao]; c.cut = {mode, blur, bw, dim, color, pic, line, lineColor, soft}, c.skin 0..100 */
   function apply(f, c, m, t, media, key, W, H, only) {
-    const q = only ? { mode: 'trong' } : c.cut; if (!f?.[0] || !m || !(q || c.skin)) return f; const s = find(m, t); if (!s) return only ? null : f;
+    const q = only ? { mode: 'trong' } : c.cut; if (!f?.[0] || !m || !(q || c.skin)) return f; const s = only ? who(m, t) : find(m, t); if (!s) return only ? null : f;
     const [img, iw, ih] = f, k = Math.min(1, Math.max(W / iw, H / ih) * 1.2), w = Math.max(2, Math.round(iw * k)), h = Math.max(2, Math.round(ih * k)), P = n => { const c = pads[n] ||= Ai.canvas(w, h); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } return c; }, src = P(key + '0'), x = src.getContext('2d'); x.clearRect(0, 0, w, h); x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, w, h);
     const [d, a, b, mix] = s, pm = q?.pic && media.get(q.pic), pic = pm?.img || pm?.thumbs?.[0] || dot, r = (w / h) / (pic.width / pic.height), mode = !q ? -1 : q.mode === 'anh' && pic === dot ? 0 : MODE[q.mode] ?? 0;
     const o = GL.run('#nguoi', CODE, w, h, { img: src, ma: { w: d.w, h: d.h, two: a }, mb: { w: d.w, h: d.h, two: b }, pic }, { gs_: [d.w, d.h], ps_: r > 1 ? [1, 1 / r] : [r, 1], f_: mix, mode_: mode, blur_: (q?.blur || 0) / 100, bw_: (q?.bw || 0) / 100, dim_: (q?.dim || 0) / 100, line_: (q?.line || 0) / 100, skin_: only ? 0 : (c.skin || 0) / 100, soft_: (q?.soft || 0) / 100, col_: q?.color || '#1fb35a', lc_: q?.lineColor || '#ffffff' });
@@ -50,5 +61,5 @@ Studio.Cut = (() => {
   /* Cất vào máy và mở lại */
   async function pack(id) { const d = data.get(id); if (!d) return null; const ks = [...d.at.keys()], head = new TextEncoder().encode(JSON.stringify({ w: d.w, h: d.h, fps: d.fps, ks })), n = new Uint32Array([head.length]); return new Response(new Blob([n, head, ...d.at.values()]).stream().pipeThrough(new CompressionStream('gzip'))).blob(); }
   async function unpack(id, blob) { const b = new Uint8Array(await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()), n = new DataView(b.buffer).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + n))), z = h.w * h.h * 2, at = new Map(); h.ks.forEach((k, i) => at.set(k, b.slice(4 + n + i * z, 4 + n + (i + 1) * z))); data.set(id, { w: h.w, h: h.h, fps: h.fps, at }); }
-  return { frames, analyse, has, apply, pack, unpack, data, FPS };
+  return { frames, analyse, has, thing, area, blank, ready, vat, apply, pack, unpack, data, FPS };
 })();

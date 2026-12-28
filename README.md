@@ -26,9 +26,16 @@ Web sửa ảnh và dựng video cá nhân: lấy màu từ video mẫu, hiệu 
 ## Dựng video
 
 1. Bấm **Video**, chọn nhiều clip và ảnh cùng lúc.
-2. Chọn một kiểu trong 20 kiểu (vlog, Reels, velocity, phim du lịch, phòng gym, đám cưới, bán hàng, nhảy...), bấm **Tự dựng**.
-3. Chỉnh lại nếu muốn: cắt, dời, đổi tốc độ, 83 kiểu chuyển cảnh, chữ chuyển động, phụ đề, nhạc, màu theo mẫu.
+2. Chọn một kiểu trong 22 kiểu (vlog, Reels, velocity, phim du lịch, phòng gym, đám cưới, bán hàng, nhảy...), bấm **Tự dựng**.
+3. Chỉnh lại nếu muốn: cắt, dời, đổi tốc độ, 92 kiểu chuyển cảnh, chữ chuyển động, phụ đề, nhạc, màu theo mẫu.
 4. **Xuất video** ra MP4 từ 540p tới 4K, 24 đến 60 hình mỗi giây, H.264 hoặc H.265, hoặc chỉ lấy tiếng.
+
+**Giữ nét clip 4K:** web đọc thẳng file gốc khi xuất, không nén trước. Hộp xuất tự chọn cỡ và số hình mỗi giây ngang với clip của bạn, mục độ nét mặc định là **Nét như clip gốc**, và có ghi file sẽ nặng khoảng bao nhiêu. Vài điều nên biết:
+- Lúc xem thử hình được vẽ nhỏ cho mượt, nên trông kém nét hơn file xuất.
+- Mọi phần mềm dựng video đều phải nén lại khi xuất. Bản 4K đo thử giống bản gốc khoảng 98%.
+- Clip HDR quay bằng iPhone được đổi về màu thường, nên có thể bớt rực.
+- Phóng to clip, cắt khung ngang thành dọc hoặc lấy clip 1080p xuất ra 4K thì không thể nét hơn gốc.
+- Điện thoại hay máy yếu có thể không nén nổi 4K, web sẽ báo và chọn cỡ thấp hơn. TikTok và các mạng khác cũng tự nén lại khi đăng.
 
 **Công cụ thêm:**
 - **Tách người (tab Clip hoặc Chèn):** làm mờ, đổi màu, trắng đen hay thay nền sau lưng người, xoá hẳn nền của clip chèn, viền quanh người, làm mịn da. Chữ có nút **Nằm sau người**. Lần đầu tải thêm khoảng 10 MB, clip dài thì phải đợi.
@@ -64,6 +71,8 @@ Web sửa ảnh và dựng video cá nhân: lấy màu từ video mẫu, hiệu 
 **Chưa có clip vẫn xem được công cụ:** bấm tab nào cũng thấy món trong đó, bấm một món là chạy thử trên cảnh mẫu. Bấm **Thay bằng clip của tôi** thì những gì đã thử được giữ lại.
 
 **Nhái video mẫu:** tab **Tự dựng → Chọn video mẫu**, đợi web xem xong rồi chọn clip và ảnh của bạn. Web đo từng chỗ cắt, chuyển cảnh, chữ và nhạc của mẫu, rồi lắp clip của bạn vào đúng khuôn đó. Màu clip giữ nguyên, thích màu của mẫu thì vào tab **Màu** bấm **Lấy màu của "tên mẫu"**. Mẫu đã học được lưu lại để dùng lần sau. Hiệu ứng lạ thì thay bằng kiểu gần nhất hoặc cắt thẳng. Nhạc của mẫu thuộc về người khác, đăng lên có thể bị tắt tiếng.
+
+**Mẫu cắt nhanh, nhiều chiêu:** web xem từng khung hình nên nhận ra loạt ảnh chớp nhoáng, cắt chéo từng nửa, chủ thể của cảnh sau nhảy vào hoặc trượt lên trước, tối sầm rồi loé trắng, quật nhoè, hiện từng mảng, người chớp âm bản, toà nhà nháy sáng, đèn đỏ bật tắt. Web tự tìm người hoặc vật chính trong clip của bạn để làm lại. Clip nào chủ thể rõ, đứng tách khỏi nền thì đẹp nhất; không tìm thấy thì web dùng mảng cắt chéo thay vào. Muốn dùng mà không cần mẫu thì chọn kiểu **Chặt theo khung**.
 
 **Đọc chữ trong mẫu:** web tìm chữ được chèn trong mẫu, đọc lời, đo chỗ đứng, lúc hiện và mất, màu, viền, nền, cách chữ vào, rồi chọn font giống nhất trong các font có sẵn. Mở mục **Chữ trong mẫu** để sửa thành lời của bạn trước khi dựng. Bỏ tích **Chép cả chữ của mẫu** nếu không muốn lấy chữ. Chữ quá nhỏ, quá bay bướm hoặc bị che thì có thể đọc sai; biển hiệu đứng yên trong cảnh có thể bị nhận nhầm là chữ chèn.
 

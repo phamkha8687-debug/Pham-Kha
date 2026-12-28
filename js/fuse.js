@@ -35,7 +35,12 @@ Studio.Fuse = (() => {
     if (rings.size > 6) { let old = null; for (const [a, b] of rings) if (!old || b.used < rings.get(old).used) old = a; rings.delete(old); }
     return ago => { let b = l[0]; for (const q of l) { if (q.t <= t - ago + .004) b = q; else break; } return b.c; };
   }
-  const forget = () => rings.clear();
+  /* "Giật từng khung" chỉ cần đúng một khung đang giữ, nên giữ nguyên cỡ, xuất 4K vẫn nét */
+  const held = new Map(); function hold(key, t, fps, img, W, H) {
+    let h = held.get(key); if (!h || h.c.width !== W || h.c.height !== H) held.set(key, h = { n: null, t: 0, c: Object.assign(document.createElement('canvas'), { width: W, height: H }) }); const n = Math.floor(t * fps + .001);
+    if (n !== h.n || t < h.t - .001 || t - h.t > .5) { const x = h.c.getContext('2d'); x.globalCompositeOperation = 'copy'; x.drawImage(img, 0, 0, W, H); h.n = n; } h.t = t; if (held.size > 3) held.delete(held.keys().next().value === key ? [...held.keys()][1] : held.keys().next().value); return h.c;
+  }
+  const forget = () => { rings.clear(); held.clear(); };
 
   /* ---------- Hiệu ứng theo thời gian ---------- */
   const A = (def = .6, name = 'Độ mạnh') => ({ id: 'amount', name, min: 0, max: 1, def }), N = (id, name, min, max, def, step) => ({ id, name, min, max, def, ...(step && { step }) }), SCR = 'vec3 scr(vec3 a,vec3 b){ return 1.-(1.-a)*(1.-clamp(b,0.,1.)); }';
@@ -54,7 +59,7 @@ Studio.Fuse = (() => {
   P('flashback', 'Nhảy lùi khung', [A(.7), N('speed', 'Nhịp mỗi giây', 1, 12, 6)], [.16, .3, .45, .45, .45], 'void main(){ float n=floor(time*p_speed), h=hash(vec2(n,3.)); vec3 c=I(vUv); if(h<p_amount*.7) c=h<p_amount*.23?T2(vUv):h<p_amount*.46?T1(vUv):T0(vUv); outColor=vec4(c,1.); }', 'vec3 fx(vec2 u){ return u.x>.5?src(u+vec2(.08,0.)):src(u); }');
   const isPast = e => !!Studio.findEffect(e.id)?.past;
   function past(img, e, key, t, W, H, at = t) {
-    const d = Studio.findEffect(e.id); if (!d?.past || e.off) return img; const src = copy('past', img, W, H), get = remember(key + e.id, t, src, W, H), ago = e.id === 'stopmotion' ? [t - Math.floor(t * e.params.fps + .001) / e.params.fps] : d.past.ago, u = { time: at }; for (const p of d.params) u['p_' + p.id] = e.params[p.id] ?? p.def; const tx = { img: src }; for (let i = 0; i < 5; i++) tx['h' + i] = get(ago[i] ?? ago[ago.length - 1]);
+    const d = Studio.findEffect(e.id); if (!d?.past || e.off) return img; if (e.id === 'stopmotion') return hold(key + e.id, t, e.params.fps || 8, img, W, H); const src = copy('past', img, W, H), get = remember(key + e.id, t, src, W, H), ago = d.past.ago, u = { time: at }; for (const p of d.params) u['p_' + p.id] = e.params[p.id] ?? p.def; const tx = { img: src }; for (let i = 0; i < 5; i++) tx['h' + i] = get(ago[i] ?? ago[ago.length - 1]);
     return GL.run('#past-' + e.id, d.past.code, W, H, tx, u) || src;
   }
 

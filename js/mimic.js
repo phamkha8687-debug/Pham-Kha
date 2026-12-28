@@ -123,7 +123,9 @@ Studio.Mimic = (() => {
   function tidy(list, end) {
     if (!list) return list; const bone = s => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''), l = list.filter(x => x.t < end - .15).map(x => ({ ...x, len: Math.min(x.len, end - x.t) })), sum = new Map(); for (const x of l) if (x.size < 5) sum.set(bone(x.text), (sum.get(bone(x.text)) || 0) + x.len);
     for (const x of l) if (x.text.includes('/')) x.text = x.text.replace(/(^|\D)(\d{1,2})[/7](\d{1,2})[/7](20\d\d)(?!\d)/g, '$1$2/$3/$4'); // dấu gạch chéo hay bị đọc thành số 7
-    const mark = [...sum].filter(([k, s]) => k.length > 3 && s > .7 * end && end > 6).map(([k]) => k); return l.filter(x => !(x.conf < .82 && x.len < 1.5 && x.text.replace(/[\d\s:.,-]/g, '').length < x.text.length * .3) && !mark.some(k => { const b = bone(x.text); return b === k || b.length > 4 && k.includes(b); }));
+    /* Cùng một tên mà mỗi lúc đọc sai một kiểu, lại đổi góc giữa chừng: gom các bản đọc gần giống nhau rồi mới tính tổng */
+    const off = (a, b) => { let p = Array.from({ length: b.length + 1 }, (_, i) => i); for (let i = 1; i <= a.length; i++) { const q = [i]; for (let j = 1; j <= b.length; j++) q[j] = Math.min(q[j - 1] + 1, p[j] + 1, p[j - 1] + (a[i - 1] !== b[j - 1])); p = q; } return p[b.length]; }, kin = (a, b) => a === b || Math.min(a.length, b.length) > 5 && (a.includes(b) || b.includes(a) || off(a, b) <= .3 * Math.max(a.length, b.length));
+    const mark = [...sum.keys()].filter(k => k.length > 3 && end > 6 && [...sum].reduce((s, [q, v]) => s + (kin(k, q) ? v : 0), 0) > .7 * end), spots = l.filter(x => mark.includes(bone(x.text))).map(x => [x.x, x.y]); return l.filter(x => !(x.conf < .82 && x.len < 1.5 && x.text.replace(/[\d\s:.,-]/g, '').length < x.text.length * .3) && !(mark.length && x.size < 3 && x.len < 2 && spots.some(p => Math.abs(p[0] - x.x) < .12 && Math.abs(p[1] - x.y) < .05)) && !mark.some(k => { const b = bone(x.text); return b === k || b.length > 4 && k.includes(b); }));
   }
 
   /* Mẫu chỉ có tiếng: cắt cảnh ngay chỗ có tiếng động, chỗ còn lại cắt theo phách. Tiếng nào thì chuyển cảnh nấy */
@@ -151,8 +153,8 @@ Studio.Mimic = (() => {
   const RATIO = { '9:16': 9 / 16, '16:9': 16 / 9, '1:1': 1, '4:5': 4 / 5 };
   async function analyse(file, say = () => {}, stopped = () => false) {
     const R = await read(file, p => say('Đang xem từng khung hình', p * .7), stopped); if (!R) return null; if (R.F.length < 8) throw new Error('Video mẫu ngắn quá.');
-    say('Đang tìm chỗ cắt', .7); await new Promise(r => setTimeout(r, 20)); const K = tricks(R, cuts(R)), cs = K.cs, whole = R.dur, shots = []; if (K.end) { const k = R.T.findIndex(t => t >= K.end); R.F.length = R.T.length = k; R.dur = K.end; } const end = R.dur;
-    [{ t: 0, id: 'none', d: 0 }, ...cs].forEach((c, i, all) => { const n = all[i + 1], e = n ? n.t : end; shots.push({ t: +c.t.toFixed(3), len: +(e - c.t).toFixed(3), tr: c.id, d: +c.d.toFixed(3), move: move(R, c.t + c.d / 2 + .03, e - (n?.d || 0) / 2 - .06) }); });
+    say('Đang tìm chỗ cắt', .7); await new Promise(r => setTimeout(r, 20)); const K = Studio.Khung.look(R, tricks(R, cuts(R))), cs = K.cs, whole = R.dur, shots = []; if (K.end) { const k = R.T.findIndex(t => t >= K.end); R.F.length = R.T.length = k; R.dur = K.end; } const end = R.dur;
+    [{ t: 0, id: 'none', d: 0 }, ...cs].forEach((c, i, all) => { const n = all[i + 1], e = n ? n.t : end; shots.push({ t: +c.t.toFixed(3), len: +(e - c.t).toFixed(3), tr: c.id, d: +c.d.toFixed(3), ...(c.a != null && { a: c.a }), move: move(R, c.t + c.d * (1 - (c.a ?? .5)) + .03, e - (n?.d || 0) * (n?.a ?? .5) - .06) }); });
     say('Đang lấy màu', .75); const fr = (await Match.frames(file, 11, () => {})).slice(0, Math.max(3, Math.floor(11 * end / whole))), info = Detect.run(fr), ref = Match.stats(Detect.trim(fr)); say('Đang đọc chữ', .8); let texts = null; try { texts = await Studio.Doc.scan(file, cs.map(c => c.t), p => say('Đang đọc chữ', .8 + p * .12), stopped); if (stopped()) return null; texts = tidy(texts, end); } catch (e) { console.warn('Không đọc được chữ của mẫu', e); } say('Đang nghe nhạc', .92); const name = (file.name || 'Mẫu').replace(/\.[^.]+$/, '').slice(0, 40), a = await sound(file, R.dur, name, cs.map(c => c.t)), r = Math.log(R.W / R.H), last = light(R.F[R.F.length - 1]);
     const round = o => JSON.parse(JSON.stringify(o), (_, v) => typeof v === 'number' ? +v.toFixed(4) : v), strip = Media.canvas(Math.min(12, shots.length) * 60, 60 * 1.3), x = strip.getContext('2d'), q = pen(R.w, R.h), many = Math.min(12, shots.length);
     for (let i = 0; i < many; i++) { const s = shots[Math.floor(i * shots.length / many)], k = Math.max(0, R.T.findIndex(t => t >= s.t + s.len / 2)), d = q.x.createImageData(R.w, R.h), f = R.F[k]; for (let a = 0, b = 0; a < f.length; a += 3, b += 4) { d.data[b] = f[a]; d.data[b + 1] = f[a + 1]; d.data[b + 2] = f[a + 2]; d.data[b + 3] = 255; } q.x.putImageData(d, 0, 0); const z = Math.max(58 / R.w, 78 / R.h), W = 58 / z, H = 78 / z; x.drawImage(q.c, (R.w - W) / 2, (R.h - H) / 2, W, H, i * 60, 0, 58, 78); }
@@ -162,7 +164,9 @@ Studio.Mimic = (() => {
   /* Lắp clip của người dùng vào khuôn: mỗi cảnh dài đúng như mẫu */
   function plan(st, media, { voice = false } = {}) {
     const S = st.shots, N = S.length, M = media.length, tr = S.map((s, i) => !i || s.tr === 'none' ? 0 : Math.min(s.d, .9 * Math.min(S[i - 1].len, s.len))); // chuyển cảnh nằm giữa điểm cắt
-    const need = S.map((s, i) => s.len + tr[i] / 2 + (tr[i + 1] || 0) / 2), fits = (m, l) => m.kind === 'photo' || m.dur >= l - .01, pickd = [], used = new Map(media.map(m => [m.id, 0])); let turn = 0;
+    /* js/render.js không cho chuyển cảnh dài quá nửa clip, nên rút trước ở đây, không thì các cảnh sau bị trôi */
+    for (let k = 0; k < 6; k++) for (let i = 1; i < N; i++) { const q = j => S[j].len + tr[j] * (S[j].a ?? .5) + (tr[j + 1] || 0) * (1 - (S[j + 1]?.a ?? .5)); tr[i] = Math.min(tr[i], q(i - 1) / 2 - .001, q(i) / 2 - .001); }
+    const need = S.map((s, i) => s.len + tr[i] * (s.a ?? .5) + (tr[i + 1] || 0) * (1 - (S[i + 1]?.a ?? .5))), fits = (m, l) => m.kind === 'photo' || m.dur >= l - .01, pickd = [], used = new Map(media.map(m => [m.id, 0])); let turn = 0;
     for (let i = 0; i < N; i++) { let m; if (M >= N) m = media[Math.floor(i * M / N)]; else { m = null; for (let k = 0; k < M && !m; k++) { const q = media[(turn + k) % M]; if (fits(q, need[i])) { m = q; turn += k + 1; } } if (!m) m = [...media].sort((a, b) => b.dur - a.dur)[0]; } pickd.push(m); used.set(m.id, used.get(m.id) + 1); }
     const segs = new Map(); for (const m of media) { const k = used.get(m.id); if (!k || m.kind === 'photo') continue; const mine = need.filter((_, i) => pickd[i] === m); let L = Math.min(m.dur, Math.max(...mine)); let b = Studio.Auto.best(m, k, L); while (b.length < k && L > .4) { L *= .8; b = Studio.Auto.best(m, k, L); } segs.set(m.id, b); }
     const seen = new Map(), clips = S.map((s, i) => {
@@ -173,5 +177,5 @@ Studio.Mimic = (() => {
     });
     return { clips, unused: Math.max(0, M - used.size + [...used.values()].filter(v => !v).length), repeat: N > M };
   }
-  return { analyse, plan, cuts, tricks, hear, part };
+  return { analyse, plan, cuts, tricks, hear, part, read };
 })();
