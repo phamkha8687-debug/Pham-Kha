@@ -67,6 +67,11 @@ Web sửa ảnh và dựng video cá nhân: lấy màu từ video mẫu, hiệu 
 
 **Đọc chữ trong mẫu:** web tìm chữ được chèn trong mẫu, đọc lời, đo chỗ đứng, lúc hiện và mất, màu, viền, nền, cách chữ vào, rồi chọn font giống nhất trong các font có sẵn. Mở mục **Chữ trong mẫu** để sửa thành lời của bạn trước khi dựng. Bỏ tích **Chép cả chữ của mẫu** nếu không muốn lấy chữ. Chữ quá nhỏ, quá bay bướm hoặc bị che thì có thể đọc sai; biển hiệu đứng yên trong cảnh có thể bị nhận nhầm là chữ chèn.
 
+**Chưa vừa ý?** Nhái xong hoặc dựng xong, đầu tab **Tự dựng** có mục này. Web chỉ sửa chỗ bạn nhắc, phần còn lại giữ nguyên, và luôn có nút **Hoàn tác**. Có ba cách:
+- **Nhắn lời:** "cắt nhanh hơn xíu", "cảnh 3 đổi clip khác", "đổi cảnh 2 với cảnh 5", "bỏ cảnh 4", "video còn 15 giây", "bỏ chớp", "nhạc phonk", "nhạc nhỏ lại", "thêm chữ "Xin chào" ở cảnh 2, màu vàng". Web cho xem trước nó hiểu gì rồi mới sửa. Web hiểu theo bảng từ có sẵn, không phải AI, nên câu nào lạ quá thì nó báo chưa hiểu.
+- **Bấm nút nhanh:** nhanh hơn, ngắn lại, đổi hết clip, đổi chuyển cảnh, đổi nhạc…
+- **Sửa từng cảnh:** bấm vào hình của cảnh để đổi đoạn, kéo dài, đưa lên trước, bỏ, thay bằng clip khác. Muốn kỹ hơn thì bấm **Chỉnh kỹ cảnh này**.
+
 **Nhái phần tiếng:** web nghe mẫu để đo nhịp, tông, chỗ to nhỏ, chỗ bùng nổ và tiếng động chèn thêm. Sau đó chọn một trong bốn cách: dùng tiếng của mẫu, để web soạn bài gần giống, dùng nhạc của bạn (tự chỉnh cho khớp nhịp mẫu) hoặc không nhạc. Bài web soạn giống về thể loại, nhịp và không khí, không phải giai điệu của mẫu. Muốn đổi thì vào tab **Nhạc**, mục **Gần nhạc của mẫu nhất**.
 
 **Chỉ có âm thanh, không có video mẫu:** tab **Tự dựng → Chọn âm thanh tôi thích**, rồi chọn clip và ảnh của bạn. Web tìm tiếng rẹt, tiếng vút, tiếng đập và nhịp, rồi cắt cảnh đúng những chỗ đó.

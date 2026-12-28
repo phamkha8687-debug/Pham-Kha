@@ -58,3 +58,6 @@ button.ytuong{width:100%}.ytuong textarea{width:100%;resize:vertical;font-size:1
 
 /* Đồ thị mốc, bảng phím tắt */
 .dothi{aspect-ratio:320/200;height:auto;touch-action:none}#phim{width:min(520px,94vw)}#phim dl{display:grid;grid-template-columns:auto 1fr;gap:9px 18px;margin:16px 0 20px}#phim dt{font-weight:600;white-space:nowrap}#phim dd{margin:0;color:var(--dim)}
+/* Bảng "Chưa vừa ý?" */
+.sua textarea{width:100%;font-size:16px;line-height:1.45;resize:vertical}.sua .hint{margin:0}.canh button{position:relative;padding:0;min-height:0;overflow:hidden;flex:none;border:2px solid transparent}.canh button.on{border-color:var(--red)}.canh canvas{display:block;height:58px;border-radius:0}.canh small{position:absolute;left:3px;top:3px;background:#000b;color:#fff;border-radius:4px;padding:1px 6px;font-size:12px;font-weight:700}.motcanh{display:grid;gap:10px;border-top:1px solid #ffffff1a;padding-top:10px}.xong{border-left:3px solid var(--red);padding-left:10px}.xong button{justify-self:start}
+.sua .big,.sua~.ytuong{position:static;box-shadow:none}

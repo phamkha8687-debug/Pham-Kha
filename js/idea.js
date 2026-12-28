@@ -105,7 +105,7 @@ Studio.Idea = (() => {
           if (a) { const near = [tk[i - 1], tk[i + n]].filter(Boolean).map(key), k = near.some(w => SOFT.has(w)) ? .5 : near.some(w => HARD.has(w)) ? 1.4 : 1; for (const [t, v, x] of a) got.push([t, v, x, neg > 0, i, k]); hit++; i += n; if (neg) neg = tk[i] && JOIN.has(key(tk[i])) ? 4 : 0; continue; }
           if (NEG.has(key(tk[i]))) neg = 4; else if (neg) neg--; i++;
         }
-        const has = t => got.some(q => q[0] === t), quotes = got.filter(q => q[0] === 'quote'), onText = has('chu') || quotes.length > 0, refs = got.filter(q => q[0] === 'ref'), onCut = has('chuyen');
+        const has = t => got.some(q => q[0] === t), quotes = got.filter(q => q[0] === 'quote'), onText = has('chu') || quotes.length > 0 || tk.some(w => key(w) === key('chữ') || plain && w.toLowerCase() === 'chu'), refs = got.filter(q => q[0] === 'ref'), onCut = has('chuyen');
         const part = got.find(q => q[0] === 'part' && !q[3]); if (refs.length) scope = { ref: refs.flatMap(q => q[1].ref), kind: refs[0][1].kind, ...(refs.some(q => q[1].see) && { see: refs.flatMap(q => q[1].see || []) }) }; else if (part) scope = { part: part[1] }; else if (!scope && (carry?.ref || carry && quotes.length)) scope = carry; else if (!scope && next && wasStart) scope = { part: 'giua' };
         if (scope) { if (scope.part) wasStart = scope.part === 'dau'; carry = scope.ref || scope.part ? scope : null; const same = R.ops.find(o => JSON.stringify(o.who) === JSON.stringify(scope)); if (same) scope = same.at; }
         if (refs.length) { if (refs.some(q => q[3])) { R.skip.push(scope); continue; } if (part?.[1] === 'dau') R.first.push(scope); else if (part?.[1] === 'cuoi') R.last.push(scope); R.order.push(...scope.ref.filter(v => +v)); }
