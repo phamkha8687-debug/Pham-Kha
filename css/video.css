@@ -52,3 +52,5 @@ body:has(.vid) #toast{top:72px;bottom:auto}
 .bk.h{background:#6a4a78}.aim #wrap{cursor:crosshair;outline:2px solid var(--red);outline-offset:3px}
 #safe{position:absolute;inset:0;pointer-events:none;z-index:2}#safe[hidden]{display:none}#safe::before{content:"";position:absolute;left:4%;right:15%;top:9%;bottom:21%;border:1.5px dashed #ffffffb0;border-radius:6px;box-shadow:0 0 0 1px #0006}#safe::after{content:"";position:absolute;right:0;top:44%;bottom:21%;width:15%;background:#ffffff1f}
 .mim textarea{min-height:46px;line-height:1.35}
+button.ytuong{width:100%}.ytuong textarea{width:100%;resize:vertical;font-size:16px;line-height:1.5}.ytuong .media button{position:relative;padding:0;min-height:0;overflow:hidden}.ytuong .media canvas{display:block}.ytuong .media small{position:absolute;left:4px;top:4px;background:#000b;color:#fff;border-radius:4px;padding:1px 6px;font-size:12px;font-weight:700}
+.hieu{display:grid;gap:8px}.hieu:empty{display:none}.hieu dl{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;margin:0;font-size:13px;line-height:1.45}.hieu dt{color:var(--dim)}.hieu dd{margin:0;overflow-wrap:anywhere}.hieu .hint{margin:0}

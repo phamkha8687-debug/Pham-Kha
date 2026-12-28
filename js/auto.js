@@ -29,9 +29,9 @@ Studio.Auto = (() => {
   }
 
   /* o: {tpl, media[], bpm, target (giây, 0 = tự chọn), talk, title, end} -> {clips, texts} */
-  function build({ tpl, media, bpm, target, talk, title, end, fw = 1080, fh = 1920 }) {
+  function build({ tpl, media, bpm, target, talk, title, end, fw = 1080, fh = 1920, pace }) {
     const beat = 60 / bpm, clips = [], speech = m => talk && m.kind === 'video' ? Studio.Media.speech(m) : [];
-    let bi = 0; const nextLen = () => tpl.beats[bi++ % tpl.beats.length] * beat;
+    let bi = 0, sum = 0; const nextLen = () => { let l = tpl.beats[bi++ % tpl.beats.length] * beat; if (pace) l = Math.max(.5, Math.round(l / beat * pace(sum / want) * 2) / 2) * beat; sum += l; return l; }; // pace: nhanh chậm theo vị trí 0..1 trong video
     const avg = tpl.beats.reduce((a, b) => a + b) / tpl.beats.length * beat, want = target || Math.min(60, Math.max(12, media.reduce((s, m) => s + (m.kind === 'photo' ? avg : Math.min(m.dur * .5, 14)), 0)));
     const spoken = media.reduce((s, m) => s + speech(m).reduce((q, [a, b]) => q + b - a, 0), 0), quiet = media.filter(m => !speech(m).length);
     const weight = m => m.kind === 'photo' ? 1 : Math.min(4, Math.sqrt(m.dur / 3)), W = quiet.reduce((s, m) => s + weight(m), 0) || 1, shots = Math.max(quiet.length, Math.round(Math.max(quiet.length * avg, want - spoken) / avg));
@@ -53,13 +53,17 @@ Studio.Auto = (() => {
     });
     let mi = 0, ri = 0; for (const c of clips) { const v = byId.get(c.m).kind === 'video'; if (c.talk) { if (tpl.moves?.includes('punch') && c.out - c.in > 2.5) c.move = 'punch'; } else { if (tpl.moves && v) c.move = tpl.moves[mi++ % tpl.moves.length]; if (tpl.ramps && v && c.out - c.in > .9) c.ramp = tpl.ramps[ri++ % tpl.ramps.length]; } }
     clips.forEach(c => { delete c.talk; });
-    const total = Studio.Render.layout({ clips }).T, texts = [], fxr = [], base = { wrap: 90, ...tpl.text, ain: tpl.ain, aout: tpl.aout };
+    return { clips, ...dress({ tpl, clips, bpm, title, end, fw, fh }) };
+  }
+  /* Chữ mở đầu, kết và hiệu ứng chớp theo nhịp cho các clip đã xếp xong */
+  function dress({ tpl, clips, bpm, title, end, fw = 1080, fh = 1920, force }) {
+    const beat = 60 / bpm, total = Studio.Render.layout({ clips }).T, texts = [], fxr = [], base = { wrap: 90, ...tpl.text, ain: tpl.ain, aout: tpl.aout };
     const card = (id, text, at, len) => { const q = id && Studio.Titles.LIST.find(x => x.id === id); if (!q) return false; Studio.Titles.parts(q, fw, fh).forEach((p, i) => { const { at: d = 0, ...o } = p; if (i && text !== tpl.title && text !== tpl.end) return; texts.push(textAt({ ...o, text: i ? o.text : text }, at + d, Math.max(.4, len - d))); }); return true; };
     if (tpl.hits) { const S = tpl.each * beat; let k = 0; for (let s = S; s < total - 1; s += S) { const f = Studio.findEffect(tpl.hits[k++ % tpl.hits.length]); fxr.push({ id: uid(), fx: f.id, params: Studio.UI.defaults(f), start: +s.toFixed(3), len: tpl.hold || Math.min(.5, beat), auto: true }); } }
     if (title && !card(tpl.tt, title, Math.min(.25, total / 10), Math.min(3, total * .6))) texts.push(textAt({ ...base, text: title, y: .42 }, Math.min(.25, total / 10), Math.min(2.8, total * .6)));
-    if (end && total > 7 && !card(tpl.et, end, total - 2.6, 2.5)) texts.push(textAt({ ...base, text: end, y: .45 }, total - 2.4, 2.3));
-    return { clips, texts, fxr };
+    if (end && (force || total > 7) && !card(tpl.et, end, total - 2.6, 2.5)) texts.push(textAt({ ...base, text: end, y: .45 }, total - 2.4, 2.3));
+    return { texts, fxr };
   }
   const textAt = (o, start, len) => ({ ...Studio.Text.make({ ain: 'fade', aout: 'fade', loop: 'none', ...o }), id: uid(), start, len });
-  return { TEMPLATES, build, clip, textAt, uid, best };
+  return { TEMPLATES, build, dress, clip, textAt, uid, best };
 })();
