@@ -39,7 +39,18 @@ Studio.Listen = (() => {
     /* To nhỏ theo thời gian và chỗ bùng nổ */
     const Q = .25, m = Math.ceil(buf.duration / Q), lo = new Float32Array(m), pw = new Float32Array(m); for (let k = 0; k < m; k++) { const a = Math.max(0, Math.floor((k * Q - .5) * FR)), b = Math.min(n, Math.ceil((k * Q + .75) * FR)); let s = 0, l = 0; for (let i = a; i < b; i++) { s += 10 ** (all[i] / 10); l += 10 ** (E[0][i] / 10) + 10 ** (E[1][i] / 10); } pw[k] = 10 * Math.log10(s / Math.max(1, b - a) + 1e-9); lo[k] = 10 * Math.log10(l / Math.max(1, b - a) + 1e-9); }
     const ref = [...pw].sort((a, b) => a - b)[Math.floor(m * .8)], env = [...pw].map(v => +clamp(10 ** ((v - ref + 1) / 20), .08, 1).toFixed(2)); let drop = null, dv = 6; for (let k = 8; k < m - 6; k++) { const j = mean(lo.slice(k, k + 8)) - mean(lo.slice(k - 8, k)); if (j > dv) { dv = j; drop = k * Q; } } if (drop != null) { let b = [0, drop]; for (let i = Math.max(2, Math.floor((drop - .8) * FR)); i < Math.min(n, (drop + .8) * FR); i++) { const v = Fx[0][i] + Fx[1][i]; if (v > b[0]) b = [v, i / FR]; } drop = +b[1].toFixed(2); }
-    return { bpm, first: +first.toFixed(3), bar: +bar.toFixed(3), sig, maj, env, drop, hits: extra(E, all, top, n, L, cuts) };
+    return { bpm, first: +first.toFixed(3), bar: +bar.toFixed(3), sig, maj, env, drop, hits: crackle(d, extra(E, all, top, n, L, cuts), all, top) };
+  }
+
+  /* Tiếng rẹt điện: tiếng xì to hơn hẳn cả bài và bật tắt thất thường từng phần nghìn giây. Tiếng vút thì mượt, tiếng trống thì ngắn. */
+  function crackle(d, hits, all, top) {
+    const S = Math.round(SR * .005), m = Math.floor(d.length / S) - 1, e = new Float32Array(m), a = new Float32Array(m); for (let k = 0; k < m; k++) { let s = 0; for (let i = Math.max(2, k * S); i < (k + 1) * S; i++) { const v = d[i] - 2 * d[i - 1] + d[i - 2]; s += v * v; } e[k] = 10 * Math.log10(s / S + 1e-9); }
+    const W = 40, q = new Float32Array(m), sm = new Float32Array(m); for (let k = 0; k < m; k++) { let s = 0, c = 0, z = 0, y = 0; for (let i = Math.max(0, k - W / 2); i < Math.min(m, k + W / 2); i++) { s += 10 ** (e[i] / 10); c++; if (Math.abs(i - k) < 6) { z += 10 ** (e[i] / 10); y++; } } q[k] = 10 * Math.log10(s / c); sm[k] = 10 * Math.log10(z / y); }
+    const ref = [...q].sort((x, y) => x - y)[Math.floor(m * .6)], out = [];
+    for (let k = 0; k < m; k++) { if (q[k] < ref + 6) continue; let j = k, best = k; while (j < m && q[j] > ref + 5) { if (q[j] > q[best]) best = j; j++; } let p = best, z = best; for (let i = best, gap = 0; i > 0 && best - i < 160 && gap < 13; i--) if (sm[i] > ref + 3) { p = i; gap = 0; } else gap++; for (let i = best, gap = 0; i < m - 1 && i - best < 160 && gap < 13; i++) if (sm[i] > ref + 3) { z = i; gap = 0; } else gap++; k = j;
+      const len = (z - p) * .005; if (len < .1 || len > 1.3) continue; let r = 0, big = 0; for (let i = p + 1; i < z; i++) { const v = Math.abs(e[i] - e[i - 1]); r += v; if (v > 5) big++; } r /= z - p; if (r < 2.9 || big < 5) continue;
+      out.push({ fx: len > .33 ? 'zaplong' : len > .16 ? 'zap' : 'zapmini', at: +(p * .005 + .02).toFixed(3), vol: Math.round(clamp(58 + (q[best] - ref) * 1.6, 50, 90)), kind: 'ret', on: true, len: +len.toFixed(2) }); }
+    void all; void top; return [...hits.filter(h => !out.some(o => h.at > o.at - .15 && h.at < o.at + o.len + .1)), ...out].sort((x, y) => x.at - y.at).slice(0, 80);
   }
 
   /* Tiếng động chèn thêm: chỗ to hơn hẳn so với cùng vị trí ở các phách bên cạnh */
@@ -66,6 +77,6 @@ Studio.Listen = (() => {
   }
   /* Đỉnh của tiếng động nằm ở giây nào, để đặt cho đúng lúc */
   const peaks = new Map(); async function peak(fx) { if (!peaks.has(fx)) { const b = await Y.sfx(fx), d = b.getChannelData(0), S = Math.round(b.sampleRate / 100); let best = [0, 0]; for (let i = 0; i + S <= d.length; i += S) { let s = 0; for (let j = i; j < i + S; j++) s += d[j] * d[j]; if (s > best[0]) best = [s, i / b.sampleRate]; } peaks.set(fx, best[1] + .005); } return peaks.get(fx); }
-  async function place(ear, uid) { const l = []; for (const h of ear.hits || []) { const p = await peak(h.fx), b = await Y.sfx(h.fx), t = h.at - p; if (t < -.4) continue; l.push({ id: uid(), fx: h.fx, t: +Math.max(0, t).toFixed(3), vol: h.vol, len: +b.duration.toFixed(2), auto: true }); } return l; }
+  async function place(ear, uid) { const l = []; for (const h of ear.hits || []) { const p = h.on ? 0 : await peak(h.fx), b = await Y.sfx(h.fx), t = h.at - p; if (t < -.4) continue; l.push({ id: uid(), fx: h.fx, t: +Math.max(0, t).toFixed(3), vol: h.vol, len: +b.duration.toFixed(2), auto: true }); } return l; }
   return { look, rank, tune, place, octave, SIG };
 })();

@@ -27,7 +27,7 @@ Web sửa ảnh và dựng video cá nhân: lấy màu từ video mẫu, hiệu 
 
 1. Bấm **Video**, chọn nhiều clip và ảnh cùng lúc.
 2. Chọn một kiểu trong 20 kiểu (vlog, Reels, velocity, phim du lịch, phòng gym, đám cưới, bán hàng, nhảy...), bấm **Tự dựng**.
-3. Chỉnh lại nếu muốn: cắt, dời, đổi tốc độ, 71 kiểu chuyển cảnh, chữ chuyển động, phụ đề, nhạc, màu theo mẫu.
+3. Chỉnh lại nếu muốn: cắt, dời, đổi tốc độ, 77 kiểu chuyển cảnh, chữ chuyển động, phụ đề, nhạc, màu theo mẫu.
 4. **Xuất video** ra MP4 từ 540p tới 4K, 24 đến 60 hình mỗi giây, H.264 hoặc H.265, hoặc chỉ lấy tiếng.
 
 **Công cụ thêm:**
@@ -45,7 +45,7 @@ Web sửa ảnh và dựng video cá nhân: lấy màu từ video mẫu, hiệu 
 - **Tiện ích (cuối tab Tự dựng):** lưu ảnh bìa, khung canh chữ cho TikTok, lưu file dự án để mở ở máy khác.
 - **Chèn:** video nhỏ ở góc, cảnh minh hoạ, logo, xoá phông xanh.
 - **Clip:** tốc độ lên xuống, mốc chuyển động, đóng băng, tua ngược, 14 kiểu máy quay.
-- **Nhạc:** 38 bài có sẵn chia theo nhóm, 97 tiếng động, chỉnh nhanh chậm bài của bạn mà giữ giọng, tải tiếng riêng, thu âm lời đọc, 12 kiểu đổi giọng.
+- **Nhạc:** 38 bài có sẵn chia theo nhóm, 102 tiếng động, chỉnh nhanh chậm bài của bạn mà giữ giọng, tải tiếng riêng, thu âm lời đọc, 12 kiểu đổi giọng.
 - **Hiệu ứng → Một đoạn:** hiệu ứng chỉ chạy vài giây, hoặc rải theo nhịp nhạc.
 - **Màu:** chỉnh từng dải màu, đường cong, nhuộm vùng tối và sáng, mở file `.cube`.
 
@@ -66,6 +66,10 @@ Web sửa ảnh và dựng video cá nhân: lấy màu từ video mẫu, hiệu 
 **Đọc chữ trong mẫu:** web tìm chữ được chèn trong mẫu, đọc lời, đo chỗ đứng, lúc hiện và mất, màu, viền, nền, cách chữ vào, rồi chọn font giống nhất trong các font có sẵn. Mở mục **Chữ trong mẫu** để sửa thành lời của bạn trước khi dựng. Bỏ tích **Chép cả chữ của mẫu** nếu không muốn lấy chữ. Chữ quá nhỏ, quá bay bướm hoặc bị che thì có thể đọc sai; biển hiệu đứng yên trong cảnh có thể bị nhận nhầm là chữ chèn.
 
 **Nhái phần tiếng:** web nghe mẫu để đo nhịp, tông, chỗ to nhỏ, chỗ bùng nổ và tiếng động chèn thêm. Sau đó chọn một trong bốn cách: dùng tiếng của mẫu, để web soạn bài gần giống, dùng nhạc của bạn (tự chỉnh cho khớp nhịp mẫu) hoặc không nhạc. Bài web soạn giống về thể loại, nhịp và không khí, không phải giai điệu của mẫu. Muốn đổi thì vào tab **Nhạc**, mục **Gần nhạc của mẫu nhất**.
+
+**Chỉ có âm thanh, không có video mẫu:** tab **Tự dựng → Chọn âm thanh tôi thích**, rồi chọn clip và ảnh của bạn. Web tìm tiếng rẹt, tiếng vút, tiếng đập và nhịp, rồi cắt cảnh đúng những chỗ đó.
+
+**Kiểu "Rẹt rẹt điện":** nét điện, cháy màu, tắt nền còn người, bừng từ giữa, quất lệch màu, chớp âm bản và tiếng rẹt. Chọn trong **Tự dựng**, hoặc viết "kiểu rẹt rẹt" ở **Tả ý tưởng của tôi**. Kiểu này nhấp nháy nhanh, người nhạy với ánh sáng nên tránh.
 
 **Phụ đề tự động:** tab **Chữ → Tự nghe và viết phụ đề**. Web nghe tiếng Việt ngay trên máy, viết thành chữ, từ đang nói sáng lên. Lần đầu tải bộ nghe khoảng 80 MB. Tên riêng, tiếng Anh hoặc chỗ ồn có thể sai, sửa trong danh sách ngay bên dưới. Tải được file `.srt` để đăng YouTube.
 

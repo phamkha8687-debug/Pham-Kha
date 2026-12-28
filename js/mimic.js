@@ -75,6 +75,34 @@ Studio.Mimic = (() => {
     return res;
   }
 
+  /* Các chiêu mạnh mà so khuôn không ra: chớp âm bản, nét điện, cháy màu, tắt nền, bừng từ giữa, quất lệch màu, chập điện. Kèm chỗ bắt đầu của đoạn logo cuối video. */
+  function tricks({ F, T, w, h }, cs) {
+    const n = F.length, px = w * h, Q = F.map((f, i) => {
+      let y = 0, hx = 0, hy = 0, sat = 0, red = 0, mid = 0, mn = 0, edge = 0, en = 0, dark = 0, d = 0, inv = 0; const g = new Float32Array(px), p = F[i - 1];
+      for (let k = 0, j = 0; k < px; k++, j += 3) { const r = f[j], a = f[j + 1], b = f[j + 2], v = (r + a + b) / 3, X = k % w, Y = k / w | 0; g[k] = v; y += v; sat += Math.max(r, a, b) - Math.min(r, a, b); red += r - b; if (v < 30) dark++; if (X > w * .3 && X < w * .7 && Y > h * .33 && Y < h * .67) { mid += v; mn++; } if (X < 4 || X > w - 5) { edge += v; en++; } if (X) hx += Math.abs(v - g[k - 1]); if (Y) hy += Math.abs(v - g[k - w]); if (p) { d += Math.abs(r - p[j]) + Math.abs(a - p[j + 1]) + Math.abs(b - p[j + 2]); inv += Math.abs(255 - r - p[j]) + Math.abs(255 - a - p[j + 1]) + Math.abs(255 - b - p[j + 2]); } }
+      const q = px * 255; return { y: y / q, hx: hx / q, hy: hy / q, sat: sat / q, red: Math.abs(red) / q, gap: (mid / mn - edge / en) / 255, dark: dark / px, d: d / q / 3, inv: p ? inv / q / 3 : 1 };
+    });
+    const I = t => { let k = T.findIndex(v => v >= t); return k < 0 ? n - 1 : k; }, seg = (a, b) => Q.slice(Math.max(0, I(a)), Math.max(I(a) + 1, I(b) + 1)), top = (l, k) => Math.max(...l.map(q => q[k])), low = (l, k) => Math.min(...l.map(q => q[k])), md = (l, k) => med(l.map(q => q[k]));
+    /* Logo cuối: nền gần đen, gần như đứng yên, kéo dài tới hết */
+    let e = n; while (e > 0 && Q[e - 1].dark > .7) e--; let end = null; if (e < n && T[n - 1] - T[e] > 1.6 && T[n - 1] - T[e] < 7 && T[e] > 3 && md(Q.slice(e + 5), 'd') < .012 && md(Q.slice(e), 'dark') < .995) end = T[e];
+    let list = end == null ? cs : cs.filter(c => c.t < end - .3 && !(c.t > end - 1.1 && ['fade', 'black'].includes(c.id)));
+    /* Chớp âm bản: khung sau gần bằng khung trước lộn màu, ít nhất hai lần */
+    const flashes = [], H = []; Q.forEach((q, i) => { if (q.inv < .26 && q.d > .15 && q.inv < .8 * q.d) H.push(i); });
+    for (let i = 0; i < H.length;) { let j = i; while (j + 1 < H.length && T[H[j + 1]] - T[H[j]] < .3) j++; const a = H[i], b = H[j]; if (j > i) { const t0 = T[a], len = Math.max(.2, T[b] - t0 + .1); flashes.push({ fx: 'strobeinv', t: +t0.toFixed(3), len: +len.toFixed(2), n: j - i + 1 }); const p = F[Math.max(0, a - 1)]; list = list.filter(c => c.t < t0 - .35 || c.t > t0 + len + .25 || Math.min(...[2, 4, 6, 8].map(k => mad(p, F[Math.min(n - 1, b + k)]))) > .2); } i = j + 1; }
+    const out = []; for (const [z, c] of list.entries()) {
+      const pt = list[z - 1]?.t ?? 0, nt = list[z + 1]?.t ?? T[n - 1], t = c.t, R0 = seg(Math.max(pt + .15, t - 1.3), Math.max(pt + .2, t - .75)), R1 = seg(Math.min(nt - .1, t + .6), Math.min(nt - .05, t + 1)), W = seg(t - .25, t + .25), pre = seg(Math.max(pt + .1, t - .55), t + .05), near = seg(t - .14, t + .1), hx0 = Math.min(md(R0, 'hx'), md(R1, 'hx') * 1.5), hy0 = md(R0, 'hy'), sat0 = Math.max(md(R0, 'sat'), md(R1, 'sat')); let k = I(t - .15), r = null; for (let i = k; i <= I(t + .35); i++) if (Q[i].d > Q[k].d) k = i;
+      let wi = I(t - .25); for (let i = wi; i <= I(t + .25); i++) if (Q[i].y > Q[wi].y) wi = i; const white = Q[wi].y > .84, soft = ['none', 'fade', 'zoom', 'blurfade'].includes(c.id), run = (() => { let a = wi, b = wi; while (Q[a - 1]?.y > .84) a--; while (Q[b + 1]?.y > .84) b++; return T[b] - T[a]; })();
+      if (white && run < .08 && Q[wi].d > .2 && Q[wi + 1]?.d > .2 && Math.max(Q[wi - 1].hx, Q[wi + 1].hx) > .72 * md(R0, 'hx') && Q[wi + 2]?.d > .08) r = { id: 'spark', t: T[wi], d: .45 };
+      else if (white && top(W, 'sat') > Math.max(.3, sat0 + .15) && top(W, 'red') > .28) r = { id: 'burnhit', t: T[wi], d: .42 };
+      else if (k > 4 && Q[k - 1].y < .1 && Q[k - 3].y < .13 && Q[Math.min(n - 1, k + 1)].y > .16 && Q[k].d > .1 && seg(T[k] - .7, T[k] - .4).some(q => q.y > 1.8 * Q[k - 1].y)) { let a = k - 1; const y0 = Math.max(...Q.slice(Math.max(0, k - 45), k).map(q => q.y)); while (a > 0 && T[k] - T[a] < 1 && Q[a].y < .8 * y0) a--; const d = Math.max(.6, Math.min(1.1, (T[k] - T[a]) / .6)); r = { id: 'stay', t: T[k] - .1 * d, d }; }
+      else if (soft && top(pre, 'gap') > .2 && Math.abs(md(R0, 'gap')) < .15 && low(pre, 'sat') < .8 * md(R0, 'sat') + .01) r = { id: 'glowin', t: t - .06, d: .5 };
+      else if (soft && low(near, 'hx') < .42 * hx0 && low(near, 'hy') > .45 * hy0) r = { id: top(near, 'sat') > 1.25 * sat0 || top(near, 'sat') > sat0 + .04 ? 'rgbwhip' : 'whip', t, d: .4 };
+      else if (soft) { const L = seg(Math.max(pt + .1, t - .5), t + .12), base = md(R0, 'd'); let blink = false; for (let i = I(Math.max(pt + .1, t - .6)); i < I(t) - 1; i++) if (Q[i].d > .08 && Q[i].y < .6 * Q[i - 1].y && top(seg(T[i], t + .1), 'y') > .8 * Q[i - 1].y) blink = true; if (blink || L.filter(q => q.d > Math.max(.065, 2.2 * base)).length >= 5 && low(L, 'hx') < .85 * hx0) r = { id: 'flick', t: blink ? t - .05 : t, d: .6 }; }
+      const l = out[out.length - 1]; if (r && l && !l.sure && l.t > r.t - (r.id === 'flick' ? .4 : .3)) out.pop(); if (l && l === out[out.length - 1] && l.sure && t - l.t < .3) continue; out.push(r ? { ...r, sure: true } : c);
+    }
+    return { cs: out.map(({ sure, ...c }) => ({ ...c, t: Math.max(.12, c.t) })), flashes, end };
+  }
+
   /* Máy quay trong một cảnh: tiến vào, lùi ra, lia */
   function move({ F, T, w, h }, s, e) {
     const i = T.findIndex(t => t >= s), j0 = T.findIndex(t => t >= Math.min(e, s + 1.6)), j = j0 < 0 ? T.length - 1 : j0; if (i < 0 || j - i < 5) return { id: 'none', amount: 0 }; const A = F[i], B = F[j], base = mad(A, B); if (base < .012) return { id: 'none', amount: 0 }; let best = [base, 1, 0];
@@ -87,19 +115,48 @@ Studio.Mimic = (() => {
     try {
       const inp = Media.open(file), v = await inp.getPrimaryVideoTrack(), a = await inp.getPrimaryAudioTrack(); if (!a || !await a.canDecode()) return null; const t0 = await v?.getFirstTimestamp?.() || 0, c = new OfflineAudioContext(2, Math.ceil(dur * 44100), 44100); let peak = 0;
       for await (const { buffer, timestamp } of new Mediabunny.AudioBufferSink(a).buffers(t0, t0 + dur)) { const s = c.createBufferSource(), at = timestamp - t0; s.buffer = buffer; s.connect(c.destination); s.start(Math.max(0, at), Math.max(0, -at)); }
-      const b = await c.startRendering(); for (const q of b.getChannelData(0)) peak = Math.max(peak, Math.abs(q)); if (peak < .01) return null; return { file: new File([wav(b)], name + '.wav', { type: 'audio/wav' }), ear: await Studio.Listen.look(b, cuts).catch(e => (console.warn(e), null)), ...Media.beats(b) };
+      const b = await c.startRendering(); for (const q of b.getChannelData(0)) peak = Math.max(peak, Math.abs(q)); if (peak < .01) return null; const ear = await Studio.Listen.look(b, cuts).catch(e => (console.warn(e), null)); return { file: new File([wav(b)], name + '.wav', { type: 'audio/wav' }), ear, ...Media.beats(b) };
     } catch (e) { console.warn('Không đọc được tiếng của mẫu', e); return null; }
+  }
+
+  /* Bỏ tên tài khoản đóng dấu trong mẫu (nhỏ, nằm gần hết video) và chữ của đoạn logo cuối */
+  function tidy(list, end) {
+    if (!list) return list; const bone = s => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''), l = list.filter(x => x.t < end - .15).map(x => ({ ...x, len: Math.min(x.len, end - x.t) })), sum = new Map(); for (const x of l) if (x.size < 5) sum.set(bone(x.text), (sum.get(bone(x.text)) || 0) + x.len);
+    for (const x of l) if (x.text.includes('/')) x.text = x.text.replace(/(^|\D)(\d{1,2})[/7](\d{1,2})[/7](20\d\d)(?!\d)/g, '$1$2/$3/$4'); // dấu gạch chéo hay bị đọc thành số 7
+    const mark = [...sum].filter(([k, s]) => k.length > 3 && s > .7 * end && end > 6).map(([k]) => k); return l.filter(x => !(x.conf < .82 && x.len < 1.5 && x.text.replace(/[\d\s:.,-]/g, '').length < x.text.length * .3) && !mark.some(k => { const b = bone(x.text); return b === k || b.length > 4 && k.includes(b); }));
+  }
+
+  /* Mẫu chỉ có tiếng: cắt cảnh ngay chỗ có tiếng động, chỗ còn lại cắt theo phách. Tiếng nào thì chuyển cảnh nấy */
+  const GO = { ret: ['spark', 'flick', 'slices', 'burnhit', 'rgbwhip'], vut: ['stay', 'rgbwhip', 'glowin', 'warpin'], dap: ['burnhit', 'shakecut', 'flash'], don: ['bloom'], bam: ['none'] }, FILL = ['none', 'glowin', 'none', 'stay', 'none', 'rgbwhip'];
+  async function hear(file, say = () => {}) {
+    say('Đang nghe', .1); let b; try { b = await new OfflineAudioContext(2, 1, 44100).decodeAudioData(await file.arrayBuffer()); } catch { throw new Error('Không mở được file tiếng này. Hãy dùng MP3, M4A hoặc WAV.'); } if (b.duration < 2) throw new Error('Đoạn tiếng ngắn quá, cần ít nhất 2 giây.');
+    if (b.duration > MAX) { const c = new OfflineAudioContext(2, MAX * 44100, 44100), s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); s.start(); b = await c.startRendering(); }
+    const e0 = await Studio.Listen.look(b, []), beat = 60 / e0.bpm, D = b.duration, marks = []; say('Đang tìm tiếng động và nhịp', .5); for (let t = e0.first; t < D - .2; t += beat) if (t > .4) marks.push(t); const ear = await Studio.Listen.look(b, marks), acc = [];
+    for (const q of [...ear.hits].sort((x, y) => (y.kind === 'ret') - (x.kind === 'ret') || y.vol - x.vol)) if (q.kind !== 'bam' && q.at > .5 && q.at < D - .5 && acc.every(z => Math.abs(z.t - q.at) > Math.max(.6, beat))) acc.push({ t: q.on ? q.at + Math.min(.12, q.len / 2) : q.at, kind: q.kind });
+    acc.sort((x, y) => x.t - y.t); const loud = t => ear.env[Math.min(ear.env.length - 1, Math.round(t / .25))] ?? 1, S = [{ t: 0, id: 'none' }], use = {}; let fill = 0;
+    const next = t => { let len = loud(t + .3) < .45 ? 4 : loud(t + .3) > .85 ? 2 : 3; while (len * beat < .7) len *= 2; return e0.first + (Math.round((t - e0.first) / beat) + len) * beat; };
+    for (let t = 0, g = 0; g++ < 900;) { const a = acc.find(q => q.t > t + .05), n = next(t); if (a && a.t < n + .45 * beat) { const l = GO[a.kind] || ['none'], i = use[a.kind] = (use[a.kind] ?? -1) + 1; S.push({ t: a.t, id: l[i % l.length] }); t = a.t; continue; } if (n > D - .6) break; S.push({ t: n, id: FILL[fill++ % FILL.length] }); t = n; }
+    const shots = S.map((c, i) => { const len = (S[i + 1]?.t ?? D) - c.t, d = Studio.findTransition(c.id)?.d || 0; return { t: +c.t.toFixed(3), len: +len.toFixed(3), tr: c.id, d: c.id === 'none' ? 0 : +Math.min(d, .8 * len, .8 * (i ? c.t - S[i - 1].t : 9)).toFixed(3), move: { id: ['in', 'none', 'out'][i % 3], amount: .05 } }; });
+    const flashes = ear.hits.filter(q => q.kind === 'ret').filter((_, i) => i % 3 === 1).map(q => ({ fx: 'strobeinv', t: +(q.at + .25).toFixed(3), len: .4, n: 4 })), c = Media.canvas(720, 78), x = c.getContext('2d'), a = b.getChannelData(0); x.fillStyle = '#1b1b1e'; x.fillRect(0, 0, 720, 78); for (let i = 0; i < 720; i += 3) { let m = 0; for (let k = Math.floor(i / 720 * a.length); k < (i + 3) / 720 * a.length; k += 40) m = Math.max(m, Math.abs(a[k])); const t = i / 720 * D; x.fillStyle = ear.hits.some(q => q.kind === 'ret' && t > q.at - D / 240 && t < q.at + q.len + D / 240) ? '#ff5a4a' : '#8d8d96'; x.fillRect(i, 39 - m * 36, 2, Math.max(1, m * 72)); }
+    return { name: (file.name || 'Âm thanh').replace(/\.[^.]+$/, '').slice(0, 40), sound: true, dur: D, ratio: null, bars: false, effects: [], ref: null, shots, texts: [], flashes, fade: true, bpm: e0.bpm, ear, music: file, strip: c.toDataURL('image/jpeg', .85) };
+  }
+  /* Lấy một đoạn dài `want` giây của mẫu tiếng: đoạn to nhất, nhiều tiếng rẹt nhất, bắt đầu đúng ô nhịp */
+  function part(st, want) {
+    if (!want || st.dur <= want * 1.15) return { ...st, from: 0 }; const bar = 240 / st.bpm, E = st.ear.env; let best = [-1e9, 0];
+    for (let a = st.ear.bar || 0; a <= st.dur - want; a += bar) { let s = 0, m = 0; for (let k = Math.round(a / .25); k < (a + want) / .25 && k < E.length; k++) { s += E[k]; m++; } s = s / Math.max(1, m) + .12 * Math.min(8, st.ear.hits.filter(h => h.kind === 'ret' && h.at > a + .3 && h.at < a + want - 1).length) + (st.ear.drop > a + 2 && st.ear.drop < a + want * .7 ? .35 : 0); if (s > best[0]) best = [s, a]; }
+    const from = best[1], to = from + want, mv = l => l.filter(h => h.at >= from && h.at < to - .2).map(h => ({ ...h, at: +(h.at - from).toFixed(3) })), sh = st.shots.filter(s => s.t + s.len > from + .35 && s.t < to - .5).map(s => ({ ...s })); sh[0] = { ...sh[0], len: sh[0].t + sh[0].len - from, t: from, tr: 'none', d: 0 }; const l = sh[sh.length - 1]; l.len = to - l.t; for (const s of sh) s.t = +(s.t - from).toFixed(3); const mod = v => ((v - from) % bar + bar) % bar;
+    return { ...st, dur: want, from, shots: sh, flashes: st.flashes.filter(f => f.t > from && f.t < to - .5).map(f => ({ ...f, t: f.t - from })), ear: { ...st.ear, first: mod(st.ear.first) % (bar / 4), bar: mod(st.ear.bar || 0), drop: st.ear.drop > from && st.ear.drop < to ? st.ear.drop - from : null, env: E.slice(Math.round(from / .25), Math.ceil(to / .25)), hits: mv(st.ear.hits) } };
   }
 
   const RATIO = { '9:16': 9 / 16, '16:9': 16 / 9, '1:1': 1, '4:5': 4 / 5 };
   async function analyse(file, say = () => {}, stopped = () => false) {
     const R = await read(file, p => say('Đang xem từng khung hình', p * .7), stopped); if (!R) return null; if (R.F.length < 8) throw new Error('Video mẫu ngắn quá.');
-    say('Đang tìm chỗ cắt', .7); await new Promise(r => setTimeout(r, 20)); const cs = cuts(R), end = R.dur, shots = [];
+    say('Đang tìm chỗ cắt', .7); await new Promise(r => setTimeout(r, 20)); const K = tricks(R, cuts(R)), cs = K.cs, whole = R.dur, shots = []; if (K.end) { const k = R.T.findIndex(t => t >= K.end); R.F.length = R.T.length = k; R.dur = K.end; } const end = R.dur;
     [{ t: 0, id: 'none', d: 0 }, ...cs].forEach((c, i, all) => { const n = all[i + 1], e = n ? n.t : end; shots.push({ t: +c.t.toFixed(3), len: +(e - c.t).toFixed(3), tr: c.id, d: +c.d.toFixed(3), move: move(R, c.t + c.d / 2 + .03, e - (n?.d || 0) / 2 - .06) }); });
-    say('Đang lấy màu', .75); const fr = await Match.frames(file, 11, () => {}), info = Detect.run(fr), ref = Match.stats(Detect.trim(fr)); say('Đang đọc chữ', .8); let texts = null; try { texts = await Studio.Doc.scan(file, cs.map(c => c.t), p => say('Đang đọc chữ', .8 + p * .12), stopped); if (stopped()) return null; } catch (e) { console.warn('Không đọc được chữ của mẫu', e); } say('Đang nghe nhạc', .92); const name = (file.name || 'Mẫu').replace(/\.[^.]+$/, '').slice(0, 40), a = await sound(file, R.dur, name, cs.map(c => c.t)), r = Math.log(R.W / R.H), last = light(R.F[R.F.length - 1]);
+    say('Đang lấy màu', .75); const fr = (await Match.frames(file, 11, () => {})).slice(0, Math.max(3, Math.floor(11 * end / whole))), info = Detect.run(fr), ref = Match.stats(Detect.trim(fr)); say('Đang đọc chữ', .8); let texts = null; try { texts = await Studio.Doc.scan(file, cs.map(c => c.t), p => say('Đang đọc chữ', .8 + p * .12), stopped); if (stopped()) return null; texts = tidy(texts, end); } catch (e) { console.warn('Không đọc được chữ của mẫu', e); } say('Đang nghe nhạc', .92); const name = (file.name || 'Mẫu').replace(/\.[^.]+$/, '').slice(0, 40), a = await sound(file, R.dur, name, cs.map(c => c.t)), r = Math.log(R.W / R.H), last = light(R.F[R.F.length - 1]);
     const round = o => JSON.parse(JSON.stringify(o), (_, v) => typeof v === 'number' ? +v.toFixed(4) : v), strip = Media.canvas(Math.min(12, shots.length) * 60, 60 * 1.3), x = strip.getContext('2d'), q = pen(R.w, R.h), many = Math.min(12, shots.length);
     for (let i = 0; i < many; i++) { const s = shots[Math.floor(i * shots.length / many)], k = Math.max(0, R.T.findIndex(t => t >= s.t + s.len / 2)), d = q.x.createImageData(R.w, R.h), f = R.F[k]; for (let a = 0, b = 0; a < f.length; a += 3, b += 4) { d.data[b] = f[a]; d.data[b + 1] = f[a + 1]; d.data[b + 2] = f[a + 2]; d.data[b + 3] = 255; } q.x.putImageData(d, 0, 0); const z = Math.max(58 / R.w, 78 / R.h), W = 58 / z, H = 78 / z; x.drawImage(q.c, (R.w - W) / 2, (R.h - H) / 2, W, H, i * 60, 0, 58, 78); }
-    return { name, dur: R.dur, cut: R.dur >= (R.F.length > 10 ? MAX - 1 : 1e9), ratio: Object.keys(RATIO).sort((p, q) => Math.abs(Math.log(RATIO[p]) - r) - Math.abs(Math.log(RATIO[q]) - r))[0], bars: info.bars.tb > .05, effects: info.found.filter(f => f.id !== 'filmborder' || info.bars.tb <= .05), ref: round(ref), shots, texts, fade: last < .04, bpm: a?.ear?.bpm || a?.bpm || null, ear: a?.ear || null, music: a?.file || null, strip: strip.toDataURL('image/jpeg', .8) };
+    return { name, dur: R.dur, cut: R.dur >= (R.F.length > 10 ? MAX - 1 : 1e9), ratio: Object.keys(RATIO).sort((p, q) => Math.abs(Math.log(RATIO[p]) - r) - Math.abs(Math.log(RATIO[q]) - r))[0], bars: info.bars.tb > .05, effects: info.found.filter(f => f.id !== 'filmborder' || info.bars.tb <= .05), ref: round(ref), shots, texts, flashes: K.flashes, logo: K.end != null, fade: last < .04 || K.end != null && light(R.F[Math.max(0, R.F.length - 8)]) < .12, bpm: a?.ear?.bpm || a?.bpm || null, ear: a?.ear || null, music: a?.file || null, strip: strip.toDataURL('image/jpeg', .8) };
   }
 
   /* Lắp clip của người dùng vào khuôn: mỗi cảnh dài đúng như mẫu */
@@ -116,5 +173,5 @@ Studio.Mimic = (() => {
     });
     return { clips, unused: Math.max(0, M - used.size + [...used.values()].filter(v => !v).length), repeat: N > M };
   }
-  return { analyse, plan, cuts };
+  return { analyse, plan, cuts, tricks, hear, part };
 })();

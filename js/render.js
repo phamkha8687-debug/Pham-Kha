@@ -115,6 +115,10 @@ Studio.Render = (() => {
       const [A, B] = act, ga = pad('ga', W, H), gb = pad('gb', W, H), mix = pad('mix', W, H), tr = Studio.findTransition(B.c.tr.id) || Studio.findTransition('fade'), p = clamp((t - B.start) / Math.max(.001, B.tr), 0, 1);
       ga.getContext('2d').drawImage(shot('a', A), 0, 0); gb.getContext('2d').drawImage(shot('b', B), 0, 0);
       const y = mix.getContext('2d'); y.setTransform(1, 0, 0, 1, 0, 0); y.globalAlpha = 1; y.fillStyle = '#000'; y.fillRect(0, 0, W, H); Studio.drawTransition(tr, y, ga, gb, p, W, H);
+      if (tr.hold && p > .02 && p < .97) { const mk = person(A); if (mk) { // nền tắt, người trong cảnh cũ ở lại, viền điện lúc đầu
+        const man = pad('giu', W, H), z = man.getContext('2d'); z.setTransform(1, 0, 0, 1, 0, 0); z.globalAlpha = 1; z.globalCompositeOperation = 'source-over'; z.clearRect(0, 0, W, H); z.drawImage(ga, 0, 0); z.globalCompositeOperation = 'destination-in'; z.drawImage(mk, 0, 0); z.globalCompositeOperation = 'source-over';
+        const e = Math.sin(Math.PI * clamp((p - .1) / (tr.hold - .1), 0, 1)); if (e > .05) y.drawImage(Fuse.aura(mix, man, { id: 'dien', k: 75 * e, c1: '#ff9a2e', c2: '#fff0b8' }, t, W, H, 'giu'), 0, 0);
+        y.globalAlpha = 1 - clamp((p - tr.hold - .08) / .25, 0, 1); y.drawImage(man, 0, 0); y.globalAlpha = 1; } }
       const fx = [...(tr.fx?.(p) || []), ...flat(P.fx.effects)]; x.drawImage(fx.length ? GL.render(mix, recipe(P, null, fx, true), t) : mix, 0, 0);
     }
     if (P.fx.effects.some(Fuse.isPast)) x.drawImage(olds(out, P.fx.effects, 'g', t, W, H), 0, 0);
