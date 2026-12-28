@@ -6,7 +6,9 @@ Studio.Fuse = (() => {
 
   /* ---------- Mốc: mỗi mốc {p 0..1, x, y lệch thêm, s nhân cỡ, r xoay thêm, o nhân độ rõ, e kiểu nối} ---------- */
   const EASES = [['', 'Mượt'], ['line', 'Đều'], ['out', 'Nhanh rồi chậm'], ['in', 'Chậm rồi nhanh'], ['back', 'Quá đà rồi về'], ['hold', 'Nhảy liền']];
-  const ease = (e, u) => e === 'line' ? u : e === 'out' ? 1 - (1 - u) ** 3 : e === 'in' ? u ** 3 : e === 'back' ? 1 + 2.7 * (u - 1) ** 3 + 1.7 * (u - 1) ** 2 : e === 'hold' ? 0 : u * u * (3 - 2 * u);
+  /* Đường tự vẽ: 'b' rồi bốn số x1,y1,x2,y2 như cubic-bezier của CSS */
+  const BZ = /^b-?[\d.]/, bez = (s, u) => { const [a, b, c, d] = s.slice(1).split(',').map(Number), f = (p, q, v) => 3 * p * v * (1 - v) ** 2 + 3 * q * v * v * (1 - v) + v ** 3; let lo = 0, hi = 1; for (let i = 0; i < 22; i++) { const m = (lo + hi) / 2; f(a, c, m) < u ? lo = m : hi = m; } return f(b, d, (lo + hi) / 2); };
+  const ease = (e, u) => BZ.test(e) ? bez(e, clamp(u, 0, 1)) : e === 'line' ? u : e === 'out' ? 1 - (1 - u) ** 3 : e === 'in' ? u ** 3 : e === 'back' ? 1 + 2.7 * (u - 1) ** 3 + 1.7 * (u - 1) ** 2 : e === 'hold' ? 0 : u * u * (3 - 2 * u);
   const K0 = { x: 0, y: 0, s: 1, r: 0, o: 1 }, lenOf = q => q.len || (q.out - q.in) / (q.speed || 1), pos = (q, t) => clamp((t - q.start) / Math.max(.01, lenOf(q)), 0, 1);
   function now(q, p) { const f = q.kf; if (!f?.length) return K0; if (p <= f[0].p) return f[0]; const l = f[f.length - 1]; if (p >= l.p) return l; const i = f.findIndex(z => z.p > p), a = f[i - 1], b = f[i], e = ease(a.e, (p - a.p) / Math.max(1e-6, b.p - a.p)), o = {}; for (const k in K0) o[k] = a[k] + (b[k] - a[k]) * e; return o; }
   function keyed(q, t) { if (!q.kf?.length) return q; const z = now(q, pos(q, t)); return { ...q, x: q.x + z.x, y: q.y + z.y, size: q.size * z.s, rot: (q.rot || 0) + z.r, ...(q.opacity != null && { opacity: q.opacity * z.o }) }; }
@@ -14,12 +16,12 @@ Studio.Fuse = (() => {
   function keyAt(q, t) { const p = pos(q, t); let k = q.kf.find(z => Math.abs(z.p - p) * lenOf(q) < .06); if (!k) { k = { ...now(q, p), p, e: '' }; q.kf.push(k); q.kf.sort((a, b) => a.p - b.p); } return k; }
 
   /* ---------- Mặt nạ hình ---------- */
-  const SHAPES = [['', 'Không'], ['thang', 'Cắt thẳng'], ['guong', 'Dải giữa'], ['tron', 'Tròn'], ['vuong', 'Chữ nhật'], ['tim', 'Trái tim'], ['sao', 'Ngôi sao']], SH = { thang: 0, guong: 1, tron: 2, vuong: 3, tim: 4, sao: 5 };
+  const SHAPES = [['', 'Không'], ['thang', 'Cắt thẳng'], ['guong', 'Dải giữa'], ['tron', 'Tròn'], ['vuong', 'Chữ nhật'], ['bo', 'Chữ nhật bo góc'], ['tim', 'Trái tim'], ['sao', 'Ngôi sao']], SH = { thang: 0, guong: 1, tron: 2, vuong: 3, tim: 4, sao: 5, bo: 6 };
   const SHAPE = `uniform sampler2D img; uniform float k_,x_,y_,z_,a_,r_,f_,i_;
   float d2(vec2 v){ return dot(v,v); }
   void main(){ vec2 p=(vUv-vec2(x_,1.-y_))*res/min(res.x,res.y); float s=sin(r_),c=cos(r_); p=mat2(c,s,-s,c)*p; float d;
     if(k_<.5) d=p.y; else if(k_<1.5) d=abs(p.y)-z_*.5; else { p.y/=a_; vec2 q=p/z_; if(k_<2.5) d=length(q)-.5; else if(k_<3.5){ vec2 e=abs(q)-.5; d=length(max(e,0.))+min(max(e.x,e.y),0.); }
-      else if(k_<4.5){ q=vec2(abs(q.x),q.y+.5); d=q.y+q.x>1.?sqrt(d2(q-vec2(.25,.75)))-.35355:sqrt(min(d2(q-vec2(0.,1.)),d2(q-.5*max(q.x+q.y,0.))))*sign(q.x-q.y); }
+      else if(k_>5.5){ vec2 g=vec2(1.,a_)*.5, e=abs(q)*vec2(1.,a_)-g; float R=.16*min(1.,a_); d=length(max(e+R,0.))+min(max(e.x,e.y)+R,0.)-R; } else if(k_<4.5){ q=vec2(abs(q.x),q.y+.5); d=q.y+q.x>1.?sqrt(d2(q-vec2(.25,.75)))-.35355:sqrt(min(d2(q-vec2(0.,1.)),d2(q-.5*max(q.x+q.y,0.))))*sign(q.x-q.y); }
       else { float an=.628318,en=1.2566; vec2 e=vec2(cos(en),sin(en)); float b=mod(atan(q.x,q.y),2.*an)-an; q=length(q)*vec2(cos(b),abs(sin(b))); q-=.5*vec2(cos(an),sin(an)); q+=e*clamp(-dot(q,e),0.,.5*sin(an)/e.y); d=length(q)*sign(q.x); } d*=z_; }
     float w=.0015+f_*.35, m=1.-smoothstep(-w,w,d); if(i_>.5) m=1.-m; vec4 t=texture(img,vUv); outColor=vec4(t.rgb*t.a*m,t.a*m); }`;
   function shape(img, k, W, H) { const c = img === GL.view() ? copy('mask', img, W, H) : img; return GL.run('#mask', SHAPE, W, H, { img: c }, { k_: SH[k.shape] ?? 2, x_: k.x, y_: k.y, z_: k.size / 100, a_: (k.ar ?? 100) / 100, r_: (k.rot || 0) * Math.PI / 180, f_: (k.soft || 0) / 100, i_: +!!k.inv }) || img; }
@@ -94,5 +96,5 @@ Studio.Fuse = (() => {
   /* Khung nằm ở vị trí k (0..1) giữa hai khung a, b. how: 'tron' trộn, 've' dời theo chuyển động */
   function between(a, b, k, how, id) { if (k < .04) return a; if (k > .96) return b; let f = null; if (how === 've') { if (pair?.id !== id) pair = { id, f: field(a, b) }; f = pair.f; } else { if (pair?.id !== id) pair = { id, f: null }; } if (f?.cut) return k < .5 ? a : b; if (f?.still) return a; const o = GL.run('#warp', WARP, a.width, a.height, { ia: a, ib: b, fl: f || { w: 1, h: 1, data: new Float32Array(4) } }, { k_: k, w_: f ? 1 : 0 }); return o ? copy('mid', o, a.width, a.height) : a; }
 
-  return { pad, copy, EASES, ease, keyed, keyAt, now, pos, lenOf, K0, SHAPES, shape, isPast, past, forget, AURAS, aura, between };
+  return { pad, copy, EASES, BZ, ease, keyed, keyAt, now, pos, lenOf, K0, SHAPES, shape, isPast, past, forget, AURAS, aura, between };
 })();

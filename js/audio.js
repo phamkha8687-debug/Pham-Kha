@@ -14,11 +14,13 @@ Studio.Sound = (() => {
   let url = null; const ready = new WeakMap();
   const prepare = c => { if (!ready.has(c)) ready.set(c, c.audioWorklet ? c.audioWorklet.addModule(url ||= 'data:text/javascript,' + encodeURIComponent(WORK)).then(() => { c.khaQuiet = true; return true; }).catch(e => { console.warn(e); return false; }) : Promise.resolve(false)); return ready.get(c); };
   const EQ = [['Trầm', 'lowshelf', 140], ['Giữa', 'peaking', 1100], ['Trong', 'highshelf', 6200]];
-  const key = c => [c.voice || '', c.dn || 0, ...(c.eq || [])].join('|').replace(/^\|0(\|0)*$/, '');
+  const key = c => [c.voice || '', c.dn || 0, ...(c.eq || [0, 0, 0]), c.pit || 0, c.lo || 0, c.hi || 0, c.vang || 0, c.vong || 0].join('|').replace(/^\|0(\|0)*$/, '');
   /* Chuỗi xử lý tiếng của một clip: khử ồn -> chỉnh âm -> đổi giọng. null nếu để nguyên */
   function chain(ctx, c) {
     const l = []; if (c.dn && ctx.khaQuiet) { const n = new AudioWorkletNode(ctx, 'kha-quiet', { processorOptions: { k: c.dn / 100 }, outputChannelCount: [2] }); l.push({ in: n, out: n }); }
-    (c.eq || []).forEach((g, i) => { if (!g) return; const b = ctx.createBiquadFilter(); b.type = EQ[i][1]; b.frequency.value = EQ[i][2]; b.gain.value = g; b.Q.value = .8; l.push({ in: b, out: b }); }); const v = Studio.Voice.make(ctx, c.voice); if (v) l.push(v); if (!l.length) return null; for (let i = 1; i < l.length; i++) l[i - 1].out.connect(l[i].in); return { in: l[0].in, out: l[l.length - 1].out };
+    (c.eq || []).forEach((g, i) => { if (!g) return; const b = ctx.createBiquadFilter(); b.type = EQ[i][1]; b.frequency.value = EQ[i][2]; b.gain.value = g; b.Q.value = .8; l.push({ in: b, out: b }); }); const V = Studio.Voice, cut = (type, f) => { for (const Q of [.54, 1.3]) { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = Math.min(f, ctx.sampleRate * .45); b.Q.value = 20 * Math.log10(Q); l.push({ in: b, out: b }); } };
+    if (c.pit) l.push(V.pitch(ctx, 2 ** (c.pit / 12))); if (c.lo) cut('highpass', 25 * 32 ** (c.lo / 100)); if (c.hi) cut('lowpass', 18000 * (260 / 18000) ** (c.hi / 100));
+    const v = V.make(ctx, c.voice); if (v) l.push(v); if (c.vong) l.push(V.echo(ctx, c.vong / 100)); if (c.vang) l.push(V.reverb(ctx, .6 + c.vang / 45, .5 * c.vang / 100, 1 - .25 * c.vang / 100)); if (!l.length) return null; for (let i = 1; i < l.length; i++) l[i - 1].out.connect(l[i].in); return { in: l[0].in, out: l[l.length - 1].out };
   }
   /* Độ lớn theo chuẩn BS.1770 (LUFS), cho âm thanh 48 kHz */
   function lufs(b) {

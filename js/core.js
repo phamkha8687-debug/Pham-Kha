@@ -57,7 +57,7 @@ Studio.GL = (() => {
     outColor=vec4(fromLab(mix(o,n,strength)),1.); }`;
 
   const ADJUST = HEAD + OKLAB + `
-  uniform float exposure,contrast,highlights,shadows,temp,tint,saturation,vibrance,sharpen,fade;
+  uniform float exposure,contrast,highlights,shadows,whites,blacks,temp,tint,saturation,vibrance,sharpen,fade;
   void main(){ vec3 c=src(vUv);
     if(sharpen!=0.){ vec2 d=1.6*px/res; d=max(d,1./res);
       vec3 b=(src(vUv+vec2(d.x,0.))+src(vUv-vec2(d.x,0.))+src(vUv+vec2(0.,d.y))+src(vUv-vec2(0.,d.y)))*.25;
@@ -66,6 +66,7 @@ Studio.GL = (() => {
     float L=o.x;
     L+=shadows*.28*L*pow(1.-L,2.)*3.; L+=highlights*.3*L*L*(1.-L)*3.;
     L=mix(L, L+(L-.55)*.9*(1.-abs(2.*L-1.)*.6), contrast);
+    L+=whites*.2*smoothstep(.5,1.,L)+blacks*.18*(1.-smoothstep(0.,.45,L));
     o.yz+=vec2(.012,.05)*temp+vec2(.05,-.012)*tint;
     float ch=length(o.yz);
     o.yz*=max(0.,(1.+saturation)*(1.+vibrance*(1.-smoothstep(0.,.2,ch))));

@@ -112,7 +112,7 @@ Studio.Render = (() => {
       if (more.length) img = GL.render(Fuse.copy('sau2', img, W, H), recipe(P, null, more, true), t); return img; };
     if (act.length === 1) { const o = act[0]; x.drawImage(shot('a', o, flat(P.fx.effects)), 0, 0); }
     else {
-      const [A, B] = act, ga = pad('ga', W, H), gb = pad('gb', W, H), mix = pad('mix', W, H), tr = Studio.findTransition(B.c.tr.id) || Studio.findTransition('fade'), p = clamp((t - B.start) / Math.max(.001, B.tr), 0, 1);
+      const [A, B] = act, ga = pad('ga', W, H), gb = pad('gb', W, H), mix = pad('mix', W, H), tr0 = Studio.findTransition(B.c.tr.id) || Studio.findTransition('fade'), tr = tr0.color ? { ...tr0, color: B.c.tr.color || tr0.color } : tr0, p = clamp((t - B.start) / Math.max(.001, B.tr), 0, 1);
       ga.getContext('2d').drawImage(shot('a', A), 0, 0); gb.getContext('2d').drawImage(shot('b', B), 0, 0);
       const y = mix.getContext('2d'); y.setTransform(1, 0, 0, 1, 0, 0); y.globalAlpha = 1; y.fillStyle = '#000'; y.fillRect(0, 0, W, H); Studio.drawTransition(tr, y, ga, gb, p, W, H);
       if (tr.hold && p > .02 && p < .97) { const mk = person(A); if (mk) { // nền tắt, người trong cảnh cũ ở lại, viền điện lúc đầu
@@ -130,6 +130,7 @@ Studio.Render = (() => {
       back.forEach(word); if (man) x.drawImage(man, 0, 0); }
     for (const o of overAt(L, t)) { const m = media.get(o.c.m); if (o.c.track) { const go = drift(L, t, o.c, W, H, media); if (!go) continue; o.go = o.c.track.grow ? go : [go[0], go[1], 1]; } else o.go = null; if (m) over(P, x, o, frame(o, srcTime(o, t, m)), t, W, H, m); }
     for (const [e, at, id] of ranged(P, t)) x.drawImage(Fuse.isPast(e) ? Fuse.past(out, e, 'f' + id, t, W, H, at) : GL.render(out, { effects: [e] }, at), 0, 0);
+    if (P.bass) { const k = Studio.Bass.at(Studio.Render.low, t + (P.music.from || 0)) * P.bass; if (k > .04) { const c = Fuse.copy('bass', out, W, H), n = Math.floor(t * 30), h = q => { const v = Math.sin(n * 127.1 + q * 311.7) * 43758.5; return (v - Math.floor(v)) * 2 - 1; }, s = 1 + .07 * k, a = h(3) * .012 * k; x.save(); x.translate(W / 2 + h(1) * .02 * k * W, H / 2 + h(2) * .02 * k * W); x.rotate(a); x.scale(s, s); x.drawImage(c, -W / 2, -H / 2, W, H); x.restore(); } }
     if (P.bars) { const h = Math.round(W > H ? (H - W / 2.35) / 2 : H * .09); if (h > 0) { x.fillStyle = '#000'; x.fillRect(0, 0, W, h); x.fillRect(0, H - h, W, h); } }
     for (const s of on) if (!s.behind) word(s);
     if (P.fade) { const k = (L.T - t) / .6; if (k < 1) { x.fillStyle = `rgba(0,0,0,${1 - Math.max(0, k)})`; x.fillRect(0, 0, W, H); } }
@@ -144,7 +145,7 @@ Studio.Render = (() => {
     const n = Math.ceil(L.T * 10) + 2, v = new Float32Array(n), full = P.music.vol / 100; const talk = new Uint8Array(n);
     if (P.music.duck) for (const o of L.items) { const m = media.get(o.c.m); if (!m || o.c.vol < 45 || P.voice < 30) continue; for (const [a, b] of Studio.Media.speech(m)) { const s = Math.max(a, o.c.in), e = Math.min(b, o.c.out); if (e > s) for (let i = Math.floor(outOf(o, s) * 10) - 1; i <= outOf(o, e) * 10 + 2; i++) if (i >= 0 && i < n) talk[i] = 1; } }
     if (P.music.duck) for (const q of P.sfx) if (q.voice) for (let i = Math.max(0, Math.floor(q.t * 10) - 1); i <= (q.t + (q.len || 1)) * 10 + 2 && i < n; i++) talk[i] = 1;
-    let g = talk[0] ? .28 : 1; for (let i = 0; i < n; i++) { const to = talk[i] ? .28 : 1; g += (to - g) * (to < g ? .5 : .16); v[i] = full * g * (P.music.env && !P.music.flat ? P.music.env[Math.min(P.music.env.length - 1, Math.round(i / 2.5))] : 1) * clamp((L.T - i / 10) / 1.5, 0, 1) * clamp(i / 3 + .2, 0, 1); }
+    let g = talk[0] ? .28 : 1; for (let i = 0; i < n; i++) { const to = talk[i] ? .28 : 1; g += (to - g) * (to < g ? .5 : .16); v[i] = full * g * (P.music.env && !P.music.flat ? P.music.env[Math.min(P.music.env.length - 1, Math.round(i / 2.5))] : 1) * clamp((L.T - i / 10) / Math.max(.05, P.music.fo ?? 1.5), 0, 1) * clamp(P.music.fi ? i / 10 / P.music.fi : i / 3 + .2, 0, 1); }
     return v;
   }
   function sounds(P, L) { // tiếng động: tự theo chuyển cảnh + do người dùng thêm
@@ -164,7 +165,7 @@ Studio.Render = (() => {
       }
       progress?.((all.indexOf(o) + 1) / all.length);
     }
-    if (music && P.music.vol) { const s = c.createBufferSource(), g = c.createGain(), v = musicCurve(P, L, media); s.buffer = music.buffer; s.loop = true; g.gain.setValueAtTime(v[0], 0); v.forEach((k, i) => i && g.gain.linearRampToValueAtTime(k, i / 10)); s.connect(g); g.connect(master); s.start(0, (P.music.from || 0) % music.buffer.duration); any = true; }
+    if (music && P.music.vol) { const s = c.createBufferSource(), g = c.createGain(), v = musicCurve(P, L, media); s.buffer = music.buffer; s.loop = true; g.gain.setValueAtTime(v[0], 0); v.forEach((k, i) => i && g.gain.linearRampToValueAtTime(k, i / 10)); const vx = Sound.chain(c, P.music); s.connect(g); if (vx) { g.connect(vx.in); vx.out.connect(master); } else g.connect(master); s.start(0, (P.music.from || 0) % music.buffer.duration); any = true; }
     for (const q of sounds(P, L)) { const s = c.createBufferSource(), g = c.createGain(); s.buffer = await Promise.resolve(Studio.Synth.sfx(q.fx)).catch(() => null); if (!s.buffer) continue; g.gain.value = q.vol / 100; s.connect(g); g.connect(master); s.start(q.t); any = true; }
     if (!any) return null; const b = await c.startRendering(); if (P.loud) b.kha = Sound.level(b); return b;
   }

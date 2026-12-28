@@ -27,7 +27,7 @@ Web sửa ảnh và dựng video cá nhân: lấy màu từ video mẫu, hiệu 
 
 1. Bấm **Video**, chọn nhiều clip và ảnh cùng lúc.
 2. Chọn một kiểu trong 20 kiểu (vlog, Reels, velocity, phim du lịch, phòng gym, đám cưới, bán hàng, nhảy...), bấm **Tự dựng**.
-3. Chỉnh lại nếu muốn: cắt, dời, đổi tốc độ, 77 kiểu chuyển cảnh, chữ chuyển động, phụ đề, nhạc, màu theo mẫu.
+3. Chỉnh lại nếu muốn: cắt, dời, đổi tốc độ, 83 kiểu chuyển cảnh, chữ chuyển động, phụ đề, nhạc, màu theo mẫu.
 4. **Xuất video** ra MP4 từ 540p tới 4K, 24 đến 60 hình mỗi giây, H.264 hoặc H.265, hoặc chỉ lấy tiếng.
 
 **Công cụ thêm:**
@@ -37,7 +37,9 @@ Web sửa ảnh và dựng video cá nhân: lấy màu từ video mẫu, hiệu 
 - **Tốc độ tự vẽ, quay chậm mượt:** kéo đường nhanh chậm, chọn "Vẽ thêm khung" để hết giật khi quay chậm. Phần làm mượt chỉ thấy ở video xuất ra.
 - **Lớp chèn:** 16 kiểu hoà trộn, mặt nạ hình (tròn, tim, sao, chia đôi...), mốc chuyển động. Chữ và vùng che cũng đặt được mốc.
 - **Tiếng:** khử ồn, chỉnh trầm, giữa, trong, to nhỏ dần cho từng clip, tách tiếng khỏi hình. Lúc xuất tự đưa âm lượng về mức mạng xã hội.
-- **Dòng thời gian:** hiện sóng âm, kéo thì hút vào mép và nhịp nhạc (giữ Alt để tắt), đánh dấu, cắt đôi cả lớp chèn và chữ, tách clip dài thành từng cảnh. Phím: cách phát, S cắt, M đánh dấu, J, K, L.
+- **Dòng thời gian:** hiện sóng âm, kéo thì hút vào mép và nhịp nhạc (giữ Alt để tắt), đánh dấu, cắt đôi cả lớp chèn và chữ, tách clip dài thành từng cảnh. "Xoá dồn" kéo cả chữ và tiếng phía sau lên theo. Phím tắt giống Premiere, CapCut: bấm `?` để xem bảng.
+- **Lớp điều chỉnh màu:** Hiệu ứng → Một đoạn. Đổi màu mọi thứ nằm dưới nó trong đoạn đó.
+- **Chỉnh tiếng:** đổi cao độ, lọc ù, bịt bùng, vang, vọng cho từng clip và nhạc nền. Nhạc to dần, nhỏ dần, đánh dấu nhịp, hình rung theo tiếng bass.
 - **Clip nặng:** cuối tab Tự dựng có nút tạo bản xem nhẹ và chọn độ nét lúc xem.
 - **Bám theo vật:** chữ, hình chèn, vùng che đi theo vật bạn bấm vào.
 - **Che mặt, biển số (tab Chèn):** tự tìm và che mọi khuôn mặt, hoặc tự đặt vùng che. Luôn xem lại hết video trước khi đăng.

@@ -26,5 +26,7 @@ Studio.Voice = (() => {
     room: c => reverb(c, .9, .28), hall: c => reverb(c, 2.8, .42, .85),
     echo: c => { const into = c.createGain(), out = c.createGain(), d = c.createDelay(1), f = c.createGain(), w = c.createGain(); d.delayTime.value = .29; f.gain.value = .42; w.gain.value = .5; into.connect(out); into.connect(d); d.connect(f); f.connect(d); d.connect(w); w.connect(out); return { in: into, out }; },
     under: c => seq(one(eq(c, 'lowpass', 480, 0, 3)), one(eq(c, 'lowpass', 700)), reverb(c, .6, .25)) };
-  return { LIST, make: (c, id) => MAKE[id]?.(c) || null };
+  /* Vọng lại: k từ 0 đến 1 */
+  const echo = (c, k) => { const into = c.createGain(), out = c.createGain(), d = c.createDelay(1), f = c.createGain(), w = c.createGain(); d.delayTime.value = .27; f.gain.value = .25 + .35 * k; w.gain.value = .75 * k; into.connect(out); into.connect(d); d.connect(f); f.connect(d); d.connect(w); w.connect(out); return { in: into, out }; };
+  return { LIST, pitch, reverb, echo, make: (c, id) => MAKE[id]?.(c) || null };
 })();
