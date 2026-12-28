@@ -1,0 +1,9 @@
+*.pt
+*.zip
+*.gz
+*.onnx
+*.npy
+*.npz
+*.json
+coco/
+__pycache__/

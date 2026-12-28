@@ -174,9 +174,18 @@ const PANELS = {
       current: t => ({ match: S.match, adjust: S.adjust, hsl: S.hsl, tone: S.tone, curve: S.curve, pro: S.pro, effects: S.effects, texts: t ? S.texts : [] }) });
   },
 };
+/* Chưa có ảnh: vẫn cho xem công cụ, bấm thử thì mở ảnh mẫu */
+const TEN = { mau: ['Lấy màu theo mẫu', 'Dò hiệu ứng', 'Độ giống', 'Giữ màu da'], tach: ['Tách chủ thể', 'Tách người', 'Đổi nền', 'Làm mờ nền'], ve: ['Cọ vẽ', 'Tẩy', 'Đóng dấu', 'Xoá vật thừa'], chon: ['Chọn vùng', 'Đũa thần', 'Khoanh tay'], mat: ['Mịn da', 'Trắng răng', 'Sáng mắt', 'Son môi'], lop: ['Lớp', 'Mặt nạ', 'Chế độ hoà trộn', 'Nhóm'], chinh: ['Ánh sáng', 'Tương phản', 'Đường cong', 'Từng màu'], cat: ['Tỉ lệ', 'Xoay', 'Lật', 'Phối cảnh'], chu: ['Thêm chữ', 'Mẫu tiêu đề', 'Font', 'Biểu tượng', 'Chữ nằm sau người'] };
+async function tryPhoto(then) { await openPhoto(await Studio.Demo.file(0, 1200, 1500)); then?.(); commit(); panel(); draw(); }
+function blankPanel(p) {
+  p.append(el('div', { className: 'mim demo' }, hint('Chọn ảnh để bắt đầu, hoặc mở thử bằng ảnh mẫu để xem hết công cụ.'), btn('Chọn ảnh của tôi', () => $('#empty input').click(), 'main'), btn('Mở thử bằng ảnh mẫu', () => tryPhoto())));
+  const s = blankPanel.s ||= Studio.Demo.draw(0, 120, 150);
+  if (tab === 'fx') UI.effects(p, [], s, recipe, false, d => tryPhoto(() => { S.effects = [{ id: d.id, params: UI.defaults(d) }]; })); else if (tab === 'preset') UI.presets(p, { small: s, recipe, stats: Match.stats([s]), applyLook: l => tryPhoto(() => { S.adjust = { ...l.adjust }; S.effects = lookFx(l); if (l.match) S.match.ref = l.match; }), applyMine: () => tryPhoto(), current: () => null });
+  else { const g = el('div', { className: 'row chips' }); for (const n of TEN[tab] || []) g.append(btn(n, () => tryPhoto())); p.append(g); }
+}
 function panel() {
   UI.stopThumbs(); const p = $('#panel'), y = p.scrollTop, same = p.dataset.tab === tab; p.dataset.tab = tab; p.replaceChildren();
-  if (!photo) p.append(hint('Chọn ảnh trước, rồi các công cụ sẽ hiện ở đây.')); else PANELS[tab](p);
+  if (!photo) blankPanel(p); else PANELS[tab](p);
   p.scrollTop = same ? y : 0;
   [...$('#tabs').children].forEach(b => b.setAttribute('aria-selected', b.dataset.t === tab));
 }
